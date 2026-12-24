@@ -1,0 +1,62 @@
+version: "2"
+
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - contextcheck
+    - depguard
+    - errorlint
+    - gosec
+  settings:
+    depguard:
+      rules:
+        # Dependency direction: see docs/pre-coding/02-arsitektur.md.
+        domain:
+          list-mode: lax
+          files:
+            - "**/internal/domain/**"
+          deny:
+            - pkg: github.com/gin-gonic/gin
+              desc: domain must not depend on the HTTP framework
+            - pkg: google.golang.org/grpc
+              desc: domain must not depend on gRPC
+            - pkg: github.com/jackc/pgx
+              desc: domain must not depend on the database driver
+            - pkg: github.com/redis/go-redis
+              desc: domain must not depend on Redis
+            - pkg: github.com/IBM/sarama
+              desc: domain must not depend on Kafka
+            - pkg: github.com/homepage408/golang-microservices/gen
+              desc: domain must not depend on generated contracts
+        usecase:
+          list-mode: lax
+          files:
+            - "**/internal/usecase/**"
+          deny:
+            - pkg: github.com/gin-gonic/gin
+              desc: use cases must not depend on the HTTP framework
+            - pkg: google.golang.org/grpc
+              desc: use cases must not depend on gRPC
+            - pkg: github.com/jackc/pgx
+              desc: use cases must not depend on the database driver
+            - pkg: github.com/redis/go-redis
+              desc: use cases must not depend on Redis
+            - pkg: github.com/IBM/sarama
+              desc: use cases must not depend on Kafka
+        pkg:
+          list-mode: lax
+          files:
+            - "**/pkg/**"
+          deny:
+            - pkg: github.com/homepage408/golang-microservices/services
+              desc: shared packages must not depend on a service
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/homepage408/golang-microservices
