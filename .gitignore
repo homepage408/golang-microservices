@@ -35,3 +35,8 @@ go.work.sum
 
 .claude
 graphify-out/
+
+# Build output and local keys or certificates
+/bin/
+/coverage/
+/secrets/
