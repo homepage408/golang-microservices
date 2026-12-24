@@ -63,10 +63,14 @@ Satu Go module untuk seluruh repo: `github.com/homepage408/golang-microservices`
 │   ├── config/                 # pembacaan env
 │   ├── grpcx/                  # interceptor, client dan server gRPC
 │   ├── jwtx/                   # tanda tangan dan verifikasi JWT
-│   ├── kafkax/                 # producer, consumer, retry, DLQ
+│   ├── kafkax/                 # client, producer, consumer, retry, DLQ
 │   ├── lifecycle/              # start dan shutdown berurutan
 │   ├── logger/                 # slog + redaksi
-│   └── outbox/                 # penulisan dan relay outbox
+│   ├── migrator/               # menjalankan migrasi SQL
+│   ├── outbox/                 # penulisan dan relay outbox
+│   ├── postgres/               # connection pool
+│   ├── redisx/                 # client Redis
+│   └── testkit/                # container untuk test integrasi
 ├── services/
 │   ├── gateway/
 │   │   ├── cmd/main.go
@@ -95,8 +99,10 @@ Satu Go module untuk seluruh repo: `github.com/homepage408/golang-microservices`
 │   ├── event-service/
 │   ├── payment-service/        # + infrastructure/provider/
 │   └── notification-service/
-├── tools/fakepay/
-├── test/e2e/
+├── deploy/                     # script init database
+├── scripts/
+├── tools/                      # migrate, topics, dlq, fakepay
+├── test/                       # integration, e2e
 └── docs/
 ```
 

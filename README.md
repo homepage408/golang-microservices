@@ -2,13 +2,26 @@
 
 Platform pemesanan tiket event berbasis microservices, dibangun dengan Go, Gin, gRPC, PostgreSQL, Redis, dan Kafka.
 
-> **Status:** Tahap 0, kerangka repo. Belum ada service yang bisa dijalankan.
+> **Status:** Tahap 1, fondasi. `auth-service` dan `user-service` baru bisa terhubung ke dependensinya; belum ada API.
 
 ## Prasyarat
 
 - Go 1.21 atau lebih baru. Versi yang dipakai project (lihat `toolchain` di `go.mod`) diunduh otomatis.
 - GNU Make dan Git
+- Docker dengan Compose
+- OpenSSL dan Bash
 - Compiler C (misalnya `gcc`), dibutuhkan race detector saat test
+
+## Menjalankan
+
+```bash
+make up          # membuat .env, menyalakan PostgreSQL, Redis, Kafka, dan Mailpit
+make migrate-up  # membuat tabel
+make run-auth    # di terminal terpisah
+make run-user    # di terminal terpisah
+```
+
+Hentikan service dengan `Ctrl+C` dan dependensi dengan `make down`. Email lokal bisa dilihat di http://localhost:18025. Jika ada port yang bentrok, ubah di `.env`.
 
 ## Perintah
 
@@ -17,6 +30,10 @@ Platform pemesanan tiket event berbasis microservices, dibangun dengan Go, Gin, 
 | `make help` | Menampilkan semua perintah |
 | `make build` | Mengompilasi semua paket |
 | `make test` | Menjalankan unit test dengan race detector |
+| `make test-integration` | Menjalankan test dengan container PostgreSQL sungguhan |
+| `make migrate-new SERVICE=auth NAME=...` | Membuat berkas migrasi kosong |
+| `make migrate-down SERVICE=auth` | Membatalkan migrasi terakhir |
+| `make reset` | Menghapus semua data lokal project ini |
 | `make lint` | Memeriksa format, kualitas kode, dan aturan dependensi |
 | `make fmt` | Merapikan format kode |
 | `make vuln` | Memeriksa kerentanan dependensi |

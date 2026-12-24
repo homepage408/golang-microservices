@@ -66,7 +66,7 @@ Versi tool dikunci di repo agar hasil generate sama di semua mesin.
 ## 5. Yang perlu disiapkan sebelum coding
 
 - [ ] Go 1.27.x
-- [ ] Port lokal kosong: 8080 (gateway), 8090 (fakepay), 8025 dan 1025 (Mailpit), 50051–50056 (gRPC), 5432, 6379, 9092
+- [ ] Port lokal kosong: 18080 (gateway), 18090 (fakepay), 18025 dan 11025 (Mailpit), 50051–50056 (gRPC), 15432 (PostgreSQL), 16379 (Redis), 19092 (Kafka)
 - [ ] Pasangan kunci RSA untuk JWT lokal, dibuat lewat `make keys` dan tidak di-commit
 - [ ] Jawaban atas pertanyaan terbuka di [README](README.md#pertanyaan-terbuka)
 

@@ -235,7 +235,9 @@ Setiap service membersihkan datanya sendiri, satu kali sehari:
 
 ## 6. Aturan migrasi
 
-- `golang-migrate`, file berurutan, selalu ada pasangan `up` dan `down`.
+- `golang-migrate` lewat `tools/migrate`, file berurutan, selalu ada pasangan `up` dan `down`.
+- Versi migrasi disimpan di schema `migrations`, yang tidak bisa diakses role aplikasi.
+- Migrasi menyerah setelah 5 detik menunggu lock, supaya tidak menahan query lain.
 - Migrasi dijalankan sebagai langkah terpisah (`make migrate-up`), bukan saat service start.
 - Perubahan yang merusak memakai pola *expand → backfill → contract* di rilis terpisah.
 - Index pada tabel yang sudah besar dibuat dengan `CREATE INDEX CONCURRENTLY` di file migrasi tersendiri.

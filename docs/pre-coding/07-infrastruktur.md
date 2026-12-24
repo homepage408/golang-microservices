@@ -9,10 +9,12 @@
 | `postgres` | `postgres:18.7-alpine` | `pg_isready` |
 | `redis` | `redis:8.12.2-alpine` | `redis-cli ping` |
 | `kafka` | `apache/kafka:4.3.2` | `kafka-broker-api-versions.sh` |
-| `kafka-init` | `apache/kafka:4.3.2` | Membuat topik lalu selesai |
 | `mailpit` | `axllent/mailpit:v1.35.1` | `/mailpit readyz` |
 
 - Semua port diikat ke `127.0.0.1`, bukan `0.0.0.0`.
+- Port host sengaja tidak memakai nomor bawaan, supaya tidak bentrok dengan project lain: PostgreSQL 15432, Redis 16379, Kafka 19092, Mailpit 18025 dan 11025. Semuanya bisa diganti di `.env`.
+- Topik dibuat oleh `tools/topics`, yang aman dijalankan berulang.
+- `make env` membuat `.env` dengan password acak. `scripts/with-env.sh` meneruskan hanya kredensial database milik service yang dijalankan.
 - Volume PostgreSQL 18 dipasang di `/var/lib/postgresql`, bukan `/var/lib/postgresql/data` seperti versi 17 ke bawah.
 - Script init membuat keenam database dan role masing-masing.
 - PostgreSQL dijalankan dengan `max_connections=300`.
@@ -77,11 +79,13 @@ Usecase hanya mengenal interface `EventPublisher`, jadi Kafka bisa diganti tanpa
 
 🔒 = rahasia, tidak boleh punya nilai default.
 
-**Semua service:** `ENV` (`local`/`staging`/`production`), `LOG_LEVEL`, `SHUTDOWN_TIMEOUT`
+**Semua service:** `ENV` (`local`/`staging`/`production`, wajib diisi), `LOG_LEVEL`, `SHUTDOWN_TIMEOUT`
+
+**Enkripsi koneksi:** `DB_SSLMODE` (default `verify-full`), `REDIS_TLS`, dan `KAFKA_TLS` (default `true`). Di luar `ENV=local`, service menolak start jika salah satunya dimatikan.
 
 | Gateway | Keterangan |
 | :--- | :--- |
-| `HTTP_ADDR` | Default `:8080` |
+| `HTTP_ADDR` | Default `:8080`; di `.env` lokal memakai `127.0.0.1:18080` |
 | `AUTH_GRPC_ADDR`, `USER_GRPC_ADDR`, `EVENT_GRPC_ADDR`, `BOOKING_GRPC_ADDR`, `PAYMENT_GRPC_ADDR` | Alamat service tujuan |
 | `JWT_ISSUER`, `JWT_AUDIENCE` | Harus sama dengan auth-service |
 | `JWT_KEY_ID`, `JWT_PUBLIC_KEY_BASE64` | Kunci aktif |
@@ -144,7 +148,9 @@ Usecase hanya mengenal interface `EventPublisher`, jadi Kafka bisa diganti tanpa
 
 | Perintah | Fungsi |
 | :--- | :--- |
-| `make up` / `make down` | Menyalakan atau mematikan dependensi lokal |
+| `make env` | Membuat `.env` lokal, tidak pernah menimpa yang sudah ada |
+| `make up` / `make down` | Menyalakan (termasuk membuat topik) atau mematikan dependensi lokal |
+| `make reset` | Menghapus data lokal, dengan konfirmasi |
 | `make keys` | Membuat kunci JWT lokal |
 | `make proto` | Lint dan generate kode proto |
 | `make migrate-up` / `make migrate-down` | Migrasi; `down` hanya mundur satu langkah |

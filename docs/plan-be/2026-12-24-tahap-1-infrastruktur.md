@@ -1,7 +1,7 @@
 # Tahap 1: Fondasi dan Infrastruktur
 
 - **Tanggal**: 2026-12-24
-- **Status**: Draft
+- **Status**: Completed (CI belum terbukti)
 - **Prasyarat**: Tahap 0
 - **Semua tahap**: [README](README.md)
 
@@ -30,17 +30,16 @@ Rancangan: [07 — Infrastruktur](../pre-coding/07-infrastruktur.md), [04 — Da
 
 ## 3. Langkah
 
-- [ ] **1. Compose.** Semua port di `127.0.0.1`, semua image memakai versi tetap, semua container punya healthcheck.
-- [ ] **2. Database dan role.** Role `*_app` mendapat hak lewat `ALTER DEFAULT PRIVILEGES`, sehingga tabel dari migrasi berikutnya otomatis bisa diakses tanpa hak mengubah skema.
-- [ ] **3. Config dan logger.** Tipe `Secret` mencetak `[REDACTED]` lewat `String()` dan `LogValue()`, jadi secret aman walau seluruh config tercetak.
-- [ ] **4. Lifecycle.** Satu context untuk seluruh proses, batas shutdown 20 detik, sinyal kedua memaksa keluar.
-- [ ] **5. Koneksi.** Ping saat start dengan batas waktu. PostgreSQL wajib hidup; Redis dan Kafka boleh menyusul dan hanya menghasilkan peringatan.
-- [ ] **6. Migrasi.** `make migrate-up`, `migrate-down`, dan `migrate-new` dengan parameter `SERVICE=`. Skema awal disalin dari dokumen database.
-- [ ] **7. Rangka dua service.** Terhubung, menulis log siap, menunggu sinyal, lalu menutup semuanya.
+- [x] **1. Compose.** Semua port di `127.0.0.1`, semua image memakai versi tetap, semua container punya healthcheck.
+- [x] **2. Database dan role.** Role `*_app` mendapat hak lewat `ALTER DEFAULT PRIVILEGES`, sehingga tabel dari migrasi berikutnya otomatis bisa diakses tanpa hak mengubah skema.
+- [x] **3. Config dan logger.** Tipe `Secret` mencetak `[REDACTED]` lewat `String()` dan `LogValue()`, jadi secret aman walau seluruh config tercetak.
+- [x] **4. Lifecycle.** Satu context untuk seluruh proses, batas shutdown 20 detik, sinyal kedua memaksa keluar.
+- [x] **5. Koneksi.** Ping saat start dengan batas waktu. PostgreSQL wajib hidup; Redis dan Kafka boleh menyusul dan hanya menghasilkan peringatan.
+- [x] **6. Migrasi.** `make migrate-up`, `migrate-down`, dan `migrate-new` dengan parameter `SERVICE=`. Skema awal disalin dari dokumen database.
+- [x] **7. Rangka dua service.** Terhubung, menulis log siap, menunggu sinyal, lalu menutup semuanya.
 
 ## 4. Catatan
 
-- `golang-migrate` dijalankan dengan build tag `pgx5` dan URL `pgx5://`.
 - `make down` tidak menghapus volume. Menghapus data memakai perintah terpisah, `make reset`, yang meminta konfirmasi.
 
 ## Kasus uji
@@ -56,10 +55,19 @@ Rancangan: [07 — Infrastruktur](../pre-coding/07-infrastruktur.md), [04 — Da
 
 ## Selesai jika
 
-- [ ] `make up` membuat semua healthcheck hijau
-- [ ] Kedua service menyala dan berhenti bersih saat `SIGTERM`, tanpa koneksi tersisa di `pg_stat_activity`
+- [x] `make up` membuat semua healthcheck hijau
+- [x] Kedua service menyala dan berhenti bersih saat `SIGTERM`, tanpa koneksi tersisa di `pg_stat_activity`
 
 ## Risiko
 
 - **Listener Kafka ganda** sering salah konfigurasi. Uji akses dari host dan dari container lain.
 - **Script init hanya berjalan pada volume kosong.** Perubahan role setelahnya butuh `make reset` atau perintah manual.
+
+## Penyimpangan
+
+| Rencana | Yang dibuat | Alasan |
+| :--- | :--- | :--- |
+| `deploy/kafka/topics.sh` dan `kafka-init` | `tools/topics` (Go) | Script menyalakan JVM per topik dan butuh lebih dari satu menit; versi Go selesai dalam hitungan detik |
+| CLI `golang-migrate` dengan build tag | `tools/migrate`, memakai library-nya | Password tidak muncul di argumen proses, dan memakai config yang sama dengan service |
+| Port bawaan | Port 15432, 16379, 19092 | Port bawaan sering sudah dipakai project lain |
+| Container Redis dan Kafka di `testkit` | Baru PostgreSQL | Belum ada test yang memakainya; ditambahkan di Tahap 3 dan 4 |
