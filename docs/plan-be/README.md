@@ -4,7 +4,7 @@ Rincian kerja dari [09 — Rencana implementasi](../pre-coding/09-rencana-implem
 
 | Tahap | Rencana | Milestone | Ukuran | Status |
 | :---: | :--- | :---: | :---: | :--- |
-| 0 | [Kerangka repo](2026-12-24-tahap-0-kerangka-repo.md) | – | S | Draft |
+| 0 | [Kerangka repo](2026-12-24-tahap-0-kerangka-repo.md) | – | S | In Progress |
 | 1 | [Fondasi dan infrastruktur](2026-12-24-tahap-1-infrastruktur.md) | 1 | M | Draft |
 | 2 | [Protobuf dan komunikasi](2026-12-24-tahap-2-grpc-gateway.md) | 2 | M | Draft |
 | 3 | [Auth dan user](2026-12-24-tahap-3-auth-user.md) | 3 | L | Draft |

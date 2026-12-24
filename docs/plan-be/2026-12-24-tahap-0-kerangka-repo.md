@@ -1,7 +1,7 @@
 # Tahap 0: Kerangka Repo
 
 - **Tanggal**: 2026-12-24
-- **Status**: Draft
+- **Status**: In Progress (menunggu CI hijau di GitHub)
 - **Prasyarat**: Tidak ada
 - **Semua tahap**: [README](README.md)
 
@@ -26,11 +26,11 @@ Repo bisa di-build, di-lint, dan diuji dengan perintah yang sama di semua mesin 
 
 ## 3. Langkah
 
-- [ ] **1. Module.** Buat `go.mod`, `pkg/buildinfo` beserta test-nya. Pastikan `go version` di dalam repo menampilkan 1.27.x; Go 1.25 di mesin ini akan mengunduhnya otomatis.
-- [ ] **2. Makefile.** Versi tool dikunci sebagai variabel di satu tempat dan dijalankan dengan `go run <paket>@<versi>`, supaya dependensi tool tidak masuk `go.mod` aplikasi.
-- [ ] **3. Lint.** Aktifkan `errcheck`, `govet`, `staticcheck`, `gosec`, `bodyclose`, `contextcheck`, `errorlint`, `depguard`.
-- [ ] **4. CI.** Jalankan lint, test dengan `-race`, build, dan `govulncheck` pada setiap pull request. Action pihak ketiga dikunci ke commit SHA, dan izin token hanya baca.
-- [ ] **5. README.** Prasyarat dan daftar perintah.
+- [x] **1. Module.** Buat `go.mod`, `pkg/buildinfo` beserta test-nya. Pastikan `go version` di dalam repo menampilkan 1.27.x; Go 1.25 di mesin ini akan mengunduhnya otomatis.
+- [x] **2. Makefile.** Versi tool dikunci sebagai variabel di satu tempat dan dijalankan dengan `go run <paket>@<versi>`, supaya dependensi tool tidak masuk `go.mod` aplikasi.
+- [x] **3. Lint.** Aktifkan `errcheck`, `govet`, `staticcheck`, `gosec`, `bodyclose`, `contextcheck`, `errorlint`, `depguard`.
+- [x] **4. CI.** Jalankan lint, test dengan `-race`, build, dan `govulncheck` pada setiap pull request. Action pihak ketiga dikunci ke commit SHA, dan izin token hanya baca.
+- [x] **5. README.** Prasyarat dan daftar perintah.
 
 ## 4. Aturan `depguard`
 
