@@ -534,6 +534,7 @@ enum PaymentStatus {
   PAYMENT_STATUS_EXPIRED = 4;
   PAYMENT_STATUS_REFUND_PENDING = 5;
   PAYMENT_STATUS_REFUNDED = 6;
+  PAYMENT_STATUS_REVIEW_REQUIRED = 7;
 }
 
 message CreatePaymentRequest {
@@ -652,6 +653,7 @@ message BookingConfirmed {
   string user_id = 4;
   string event_title = 5;
   int32 ticket_count = 6;
+  string payment_id = 7;
 }
 
 message BookingExpired {
@@ -687,12 +689,12 @@ message PaymentRefunded {
 | `user.registered` | auth | user | `user_id` | Profil dibuat |
 | `event.published` | event | booking | ID event | Stok disiapkan |
 | `payment.succeeded` | payment | booking | `booking_id` | Pesanan dikonfirmasi, atau pembayaran ditolak |
-| `booking.confirmed` | booking | notification | `booking_id` | Email tiket |
+| `booking.confirmed` | booking | notification, payment | `booking_id` | Email tiket; pembayaran ditandai selesai |
 | `booking.expired` | booking | notification | `booking_id` | Email kedaluwarsa |
 | `booking.payment_rejected` | booking | payment | `booking_id` | Refund dimulai |
 | `payment.refunded` | payment | notification | `booking_id` | Email refund |
 
-- Setiap topik punya DLQ dengan akhiran `.dlq`.
+- Setiap consumer group punya DLQ sendiri, misalnya `payment-service.booking.confirmed.dlq`, sehingga pesan yang gagal di satu consumer tidak ikut diputar ulang ke consumer lain.
 - Consumer group bernama `<service>.<topik>`, misalnya `booking-service.payment.succeeded`.
 - Isi pesan berupa JSON hasil `protojson`: skemanya dijaga proto, tetapi tetap mudah dibaca saat debug.
 - Header: `event_type`, `event_version`, `request_id`.

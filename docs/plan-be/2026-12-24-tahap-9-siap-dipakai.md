@@ -22,7 +22,7 @@ Orang lain bisa menjalankan project ini dari nol, dan semua kriteria PRD terbukt
 | `tools/seed/` | Contoh organizer, event, dan jenis tiket |
 | `README.md` | Cara menjalankan |
 | `docs/guides/menambah-service.md` | Panduan service baru |
-| `docs/guides/operasional.md` | Penanganan DLQ, refund gagal, selisih stok, rotasi kunci JWT |
+| `docs/guides/operasional.md` | Penanganan DLQ, refund yang berhenti, pembayaran `review_required`, pembayaran belum terselesaikan, selisih stok, rotasi kunci JWT |
 
 ## 3. Langkah
 

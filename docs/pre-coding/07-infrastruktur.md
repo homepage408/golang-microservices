@@ -64,7 +64,7 @@ Untuk rate limit dan cache, context per operasi dibatasi 200 ms, supaya Redis ya
 
 | Bagian | Pengaturan |
 | :--- | :--- |
-| Topik | 7 topik di [05](05-api-contract.md#31-daftar-topik), masing-masing 3 partisi; DLQ 1 partisi |
+| Topik | 7 topik di [05](05-api-contract.md#31-daftar-topik), masing-masing 3 partisi; satu DLQ per consumer group, 1 partisi |
 | Replikasi | 1 di lokal; 3 dengan `min.insync.replicas=2` di produksi |
 | Retensi | 7 hari, DLQ 14 hari |
 | Pembuatan topik otomatis | Dimatikan |
@@ -151,6 +151,9 @@ Usecase hanya mengenal interface `EventPublisher`, jadi Kafka bisa diganti tanpa
 | `make run-<service>` | Menjalankan satu service, misalnya `make run-booking` |
 | `make run-all` | Menjalankan semua service dan fakepay |
 | `make grant-organizer EMAIL=...` | Memberi role organizer |
+| `make dlq-list` / `make dlq-replay GROUP=...` | Melihat dan memutar ulang pesan DLQ |
+| `make payment-retry-refund ID=... OPERATOR=... REASON=...` | Melanjutkan refund yang berhenti |
+| `make payment-refund-review ID=... OPERATOR=... REASON=...` | Me-refund pembayaran `review_required` |
 | `make seed` | Mengisi contoh event, hanya untuk lokal |
 | `make test` / `make test-integration` / `make test-e2e` | Pengujian |
 | `make lint` / `make vuln` | Lint dan cek kerentanan |

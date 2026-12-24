@@ -68,7 +68,7 @@ Mengembalikan error domain dari dalam `tx.Do` akan membatalkan pencabutan family
 | Rotasi | Integrasi | Token lama revoked, `replaced_by` terisi, family sama |
 | Reuse tersimpan | Integrasi | Setelah error, baca DB lewat koneksi lain: semua token revoked |
 | Refresh bersamaan | Integrasi | 20 goroutine, maksimal satu sukses, akhirnya nol token aktif |
-| Batas umur sesi | Integrasi | Jam palsu, rotasi tidak melewati `family_expires_at` |
+| Batas umur sesi | Integrasi | `family_expires_at` diatur 1 jam lagi, token baru tidak melewatinya |
 | Email ganda bersamaan | Integrasi | `A@x.io` dan `a@x.io`: satu 201, satu 409 |
 | Verifikasi JWT | Unit | Ditolak: kedaluwarsa, `none`, HS256, `aud`, `iss`, `kid` salah |
 | Cookie di logout | E2E | HTTP client dengan cookie jar mengirim cookie ke `/logout` |

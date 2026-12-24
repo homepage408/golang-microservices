@@ -23,7 +23,8 @@ Rancangan: [04 §10 dan §12](../pre-coding/04-database.md#124-webhook-pembayara
 | `payment-service/internal/usecase/ports.go` | Interface `PaymentProvider` |
 | `payment-service/internal/infrastructure/provider/fake/` | Adapter ke fakepay |
 | `payment-service/internal/usecase/` | `create.go`, `webhook.go`, `refund.go`, `reconcile.go` |
-| `payment-service/internal/delivery/consumer/` | `booking.payment_rejected` |
+| `payment-service/internal/delivery/consumer/` | `booking.payment_rejected`, `booking.confirmed` |
+| `payment-service/cmd/admin/` | Perintah refund manual |
 | `booking-service/internal/usecase/confirm.go` | Konfirmasi dan penerbitan tiket |
 | `booking-service/internal/delivery/consumer/` | `payment.succeeded` |
 | `gateway/internal/delivery/http/webhook.go` | Meneruskan body mentah |
@@ -46,7 +47,9 @@ type PaymentProvider interface {
 - [ ] **5. Penolakan.** Tulis `booking.payment_rejected`; payment-service mengubah `succeeded` menjadi `refund_pending`.
 - [ ] **6. Worker refund.** Klaim dengan lease, panggil provider di luar transaksi, lalu simpan `refunded` dan outbox `payment.refunded`.
 - [ ] **7. Rekonsiliasi.** Untuk `pending` yang lewat batas waktu, tanya provider, lalu jalankan jalur kode yang sama dengan webhook.
-- [ ] **8. Route gateway** untuk pembayaran dan webhook.
+- [ ] **8. Penyelesaian.** Consumer `booking.confirmed` mengisi `booking_confirmed_at`; job mencatat pembayaran yang belum terselesaikan.
+- [ ] **9. Perintah admin.** `payment-retry-refund` dan `payment-refund-review`, wajib dengan operator dan alasan, tercatat di `payment_transitions`.
+- [ ] **10. Route gateway** untuk pembayaran dan webhook.
 
 ## 4. Detail yang mudah salah
 
@@ -62,7 +65,13 @@ type PaymentProvider interface {
 | :--- | :--- | :--- |
 | Alur sukses | E2E | Pesan → bayar → `confirmed` → tiket muncul |
 | Webhook palsu | Integrasi | Tanda tangan salah, timestamp lama, body diubah satu byte: 401 |
-| Jumlah berbeda | Integrasi | Tidak `succeeded`, error tercatat |
+| Jumlah berbeda | Integrasi | `review_required`, tidak ada tiket; perintah admin me-refund jumlah yang diterima |
+| ID webhook sama, isi berbeda | Integrasi | Diabaikan dan tercatat sebagai error |
+| Urutan terbalik | Integrasi | "Gagal" setelah "berhasil": tidak ada perubahan |
+| Timeout saat membuat tagihan | Integrasi | fakepay memproses tetapi tidak menjawab: percobaan ulang menghasilkan satu tagihan |
+| Belum terselesaikan | Integrasi | Pesan ditahan di DLQ: job mencatat error; setelah diputar ulang, tiket terbit |
+| Refund berhenti | Integrasi | Gagal 10 kali, lalu perintah admin melanjutkannya |
+| Audit | Integrasi | Setiap perubahan status punya satu transisi beserta ID event provider |
 | Webhook ganda | Integrasi | 10 kali bersamaan: satu `payment.succeeded` |
 | Event ganda | Integrasi | `payment.succeeded` dua kali: jumlah tiket tetap |
 | Bayar terlambat | E2E | Pesanan tetap `expired`, provider menerima tepat satu refund |
@@ -77,7 +86,7 @@ type PaymentProvider interface {
 
 - [ ] Kriteria Milestone 7 di PRD lulus
 - [ ] Setelah semua test, tidak ada pembayaran `succeeded` yang pesanannya tidak `confirmed`
-- [ ] Pemeriksaan stok tetap kosong
+- [ ] Pemeriksaan stok dan pemeriksaan pembayaran yang belum terselesaikan tetap kosong
 
 ## Risiko
 

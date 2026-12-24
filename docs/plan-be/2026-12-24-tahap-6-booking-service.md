@@ -35,7 +35,8 @@ Rancangan: [04 §9 dan §12](../pre-coding/04-database.md#12-transaksi-tiket), [
 - [ ] **5. Pembatalan.** Update bersyarat, lalu lepas stok.
 - [ ] **6. Kedaluwarsa.** Satu pesanan per transaksi, diulang sampai habis, lalu tunggu interval berikutnya.
 - [ ] **7. Pemeriksaan stok.** Query dari dokumen database sebagai helper test dan job berkala yang mencatat error jika ada selisih.
-- [ ] **8. Uji beban.** Catat hasilnya di dokumen.
+- [ ] **8. Jejak audit.** Fungsi perubahan status di repository selalu menulis `booking_transitions`, sehingga tidak bisa terlewat. Migrasi mencabut hak `UPDATE` dan `DELETE` pada tabel itu.
+- [ ] **9. Uji beban.** Catat hasilnya di dokumen.
 
 ## 4. Urutan membuat pesanan
 
@@ -62,6 +63,8 @@ Rancangan: [04 §9 dan §12](../pre-coding/04-database.md#12-transaksi-tiket), [
 | Deadlock | Integrasi | Dua user memesan jenis A dan B dengan urutan terbalik, berulang kali: tidak ada deadlock |
 | Batal vs kedaluwarsa | Integrasi | Bersamaan: stok dilepas tepat sekali |
 | Kedaluwarsa dengan dua replika | Integrasi | Tidak ada yang diproses dua kali |
+| Audit | Integrasi | Buat, batal, dan kedaluwarsa masing-masing menulis satu transisi; `UPDATE` oleh role aplikasi ditolak |
+| Nilai batas | Unit | Jumlah 0, negatif, 5, daftar kosong, jenis berulang: ditolak |
 | Kepemilikan | E2E | Lihat dan batalkan pesanan orang lain: 404 |
 | Harga dari client | E2E | Field `price` ditolak dengan 400 |
 | Stok cocok | Integrasi | Pemeriksaan stok kosong setelah **setiap** test di atas |

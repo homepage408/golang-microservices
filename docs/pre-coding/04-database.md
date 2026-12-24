@@ -7,8 +7,8 @@ PostgreSQL 18, satu database per service. Tidak ada query atau foreign key linta
 | `auth_db` | auth-service | `users`, `refresh_tokens`, `outbox_events` |
 | `user_db` | user-service | `user_profiles` |
 | `event_db` | event-service | `events`, `ticket_types`, `outbox_events` |
-| `booking_db` | booking-service | `ticket_inventory`, `bookings`, `booking_items`, `tickets`, `outbox_events` |
-| `payment_db` | payment-service | `payments`, `payment_webhook_events`, `outbox_events` |
+| `booking_db` | booking-service | `ticket_inventory`, `bookings`, `booking_items`, `tickets`, `booking_transitions`, `outbox_events` |
+| `payment_db` | payment-service | `payments`, `payment_webhook_events`, `payment_transitions`, `outbox_events` |
 | `notification_db` | notification-service | `notifications` |
 
 Bagian 1–6 membahas fondasi auth dan user, bagian 7–12 membahas pemesanan tiket.
@@ -403,6 +403,19 @@ CREATE TABLE tickets (
     created_at     timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX tickets_booking_idx ON tickets (booking_id);
+
+CREATE TABLE booking_transitions (
+    id          uuid        PRIMARY KEY DEFAULT uuidv7(),
+    booking_id  uuid        NOT NULL REFERENCES bookings (id),
+    from_status text,
+    to_status   text        NOT NULL,
+    actor_type  text        NOT NULL CHECK (actor_type IN ('user', 'system', 'payment', 'admin')),
+    actor_id    text,
+    reason      text,
+    request_id  text,
+    created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX booking_transitions_booking_idx ON booking_transitions (booking_id, id);
 ```
 
 `bookings_one_pending_idx` mencegah satu user menahan banyak pesanan sekaligus untuk event yang sama.
@@ -421,22 +434,27 @@ CREATE TABLE payments (
     provider_ref    text,
     checkout_url    text,
     status          text        NOT NULL DEFAULT 'pending'
-                    CHECK (status IN ('pending', 'succeeded', 'failed', 'expired', 'refund_pending', 'refunded')),
+                    CHECK (status IN ('pending', 'succeeded', 'failed', 'expired', 'review_required', 'refund_pending', 'refunded')),
     expires_at      timestamptz NOT NULL,
     paid_at         timestamptz,
-    refund_reason   text        CHECK (refund_reason IN ('booking_not_payable', 'duplicate_payment')),
+    received_amount bigint      CHECK (received_amount > 0),
+    booking_confirmed_at timestamptz,
+    refund_reason   text        CHECK (refund_reason IN ('booking_not_payable', 'duplicate_payment', 'amount_mismatch')),
     refund_attempts integer     NOT NULL DEFAULT 0,
     next_refund_at  timestamptz,
     refunded_at     timestamptz,
     created_at      timestamptz NOT NULL DEFAULT now(),
     updated_at      timestamptz NOT NULL DEFAULT now(),
     UNIQUE (provider, provider_ref),
-    CHECK ((status IN ('succeeded', 'refund_pending', 'refunded')) = (paid_at IS NOT NULL)),
+    CHECK ((status IN ('succeeded', 'review_required', 'refund_pending', 'refunded')) = (paid_at IS NOT NULL)),
+    CHECK ((paid_at IS NULL) = (received_amount IS NULL)),
+    CHECK (status <> 'succeeded' OR received_amount = amount),
     CHECK ((status IN ('refund_pending', 'refunded')) = (refund_reason IS NOT NULL)),
     CHECK ((status = 'refunded') = (refunded_at IS NOT NULL))
 );
-CREATE UNIQUE INDEX payments_one_active_idx ON payments (booking_id) WHERE status IN ('pending', 'succeeded');
+CREATE UNIQUE INDEX payments_one_active_idx ON payments (booking_id) WHERE status IN ('pending', 'succeeded', 'review_required');
 CREATE INDEX payments_reconcile_idx ON payments (expires_at) WHERE status = 'pending';
+CREATE INDEX payments_unsettled_idx ON payments (paid_at) WHERE status = 'succeeded' AND booking_confirmed_at IS NULL;
 CREATE INDEX payments_refund_idx    ON payments (next_refund_at) WHERE status = 'refund_pending';
 
 CREATE TABLE payment_webhook_events (
@@ -449,7 +467,23 @@ CREATE TABLE payment_webhook_events (
     PRIMARY KEY (provider, provider_event_id)
 );
 CREATE INDEX payment_webhook_events_payment_idx ON payment_webhook_events (payment_id);
+
+CREATE TABLE payment_transitions (
+    id                uuid        PRIMARY KEY DEFAULT uuidv7(),
+    payment_id        uuid        NOT NULL REFERENCES payments (id),
+    from_status       text,
+    to_status         text        NOT NULL,
+    actor_type        text        NOT NULL CHECK (actor_type IN ('user', 'system', 'webhook', 'admin')),
+    actor_id          text,
+    provider_event_id text,
+    reason            text,
+    request_id        text,
+    created_at        timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX payment_transitions_payment_idx ON payment_transitions (payment_id, id);
 ```
+
+**Jejak audit.** Setiap perubahan status pesanan dan pembayaran menulis satu baris ke `booking_transitions` atau `payment_transitions`, di transaksi yang sama. Migrasi mencabut hak `UPDATE` dan `DELETE` pada kedua tabel ini dari role `*_app`, sehingga aplikasi hanya bisa menambah.
 
 ## 11. Skema `notification_db`
 
@@ -544,10 +578,30 @@ Satu transaksi: `INSERT payment_webhook_events ... ON CONFLICT DO NOTHING`. Jika
 | Status sekarang | Webhook | Menjadi |
 | :--- | :--- | :--- |
 | `pending` | Berhasil | `succeeded` + `payment.succeeded` di outbox |
+| `pending`, `failed`, `expired` | Berhasil, tetapi jumlah atau mata uang berbeda | `review_required`, tidak ada tiket, ditangani admin |
 | `pending` | Gagal | `failed`, user boleh mencoba lagi |
 | `failed` / `expired` | Berhasil (terlambat) | `succeeded` + event yang sama; booking-service yang memutuskan |
 | `failed` / `expired` | Berhasil, tetapi ada pembayaran aktif lain | Langsung `refund_pending`, alasan `duplicate_payment` |
 | Selain itu | Apa pun | Tidak berubah |
+
+Aturan tambahan:
+
+- `received_amount` selalu diisi dari jumlah yang benar-benar diterima, dan nilai itulah yang di-refund.
+- Jika ada pembayaran aktif lain, baris itu didahulukan: pembayaran yang baru masuk langsung `refund_pending`, berapa pun jumlahnya.
+- ID event yang sama dengan isi berbeda diabaikan dan dicatat sebagai error.
+- `payment_id` yang tidak dikenal dijawab `404` dan dicatat.
+- Urutan webhook tidak diasumsikan. Webhook "gagal" yang datang setelah "berhasil" tidak mengubah apa pun.
+
+**Pembayaran yang belum terselesaikan.** payment-service menerima `booking.confirmed` dan mengisi `booking_confirmed_at`. Query berikut menemukan orang yang sudah membayar tetapi belum mendapat tiket atau refund:
+
+```sql
+-- check unsettled
+SELECT id, booking_id
+  FROM payments
+ WHERE status = 'succeeded'
+   AND booking_confirmed_at IS NULL
+   AND paid_at < now() - interval '15 minutes';
+```
 
 ### 12.5 Pemeriksaan stok
 

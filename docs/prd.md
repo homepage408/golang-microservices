@@ -146,6 +146,8 @@ Semua error memakai format JSON yang sama, berisi `code`, `message`, dan `reques
 * Pesanan hanya dikonfirmasi oleh *webhook* yang tanda tangannya sah dan jumlahnya cocok.
 * Pembayaran yang gagal boleh diulang selama pesanan belum kedaluwarsa.
 * Pembayaran yang masuk setelah pesanan berakhir, atau pembayaran kedua untuk pesanan yang sama, **otomatis di-refund**.
+* Jika jumlah yang dibayar tidak cocok, tiket tidak terbit dan pembayaran ditandai untuk ditinjau serta di-refund oleh admin.
+* Setiap perubahan status pesanan dan pembayaran tercatat dalam jejak audit yang tidak bisa diubah aplikasi.
 * Jika *webhook* tidak pernah datang, sistem menanyakan statusnya ke provider secara berkala.
 
 ### 3.9 Tiket dan Notifikasi
@@ -276,6 +278,7 @@ Rekomendasi nilai default per *instance service* (wajib bisa diatur via `.env`):
   * Pembayaran berhasil mengubah pesanan menjadi `confirmed` dan menerbitkan tiket.
   * *Webhook* palsu ditolak, dan *webhook* ganda tidak berefek.
   * Pembayaran terlambat dan pembayaran ganda di-refund tepat satu kali.
+  * Pembayaran berhasil yang belum menghasilkan tiket atau refund terdeteksi dalam 20 menit.
 * **Milestone 8 — Notifikasi:**
   * Email konfirmasi, kedaluwarsa, dan refund terkirim ke Mailpit tanpa duplikat.
   * Pesanan tetap berhasil saat *server* email mati, dan email menyusul setelah pulih.

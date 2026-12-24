@@ -137,7 +137,8 @@ HS256 tidak dipilih karena gateway harus memegang secret yang sama, sehingga keb
 
 - **Data kartu tidak pernah melewati sistem ini.** User membayar di halaman provider.
 - Tanda tangan dihitung dari body mentah dan dibandingkan dengan `hmac.Equal`. Verifikasi dilakukan di payment-service, sehingga gateway tidak memegang secret-nya.
-- Jika jumlah atau mata uang di webhook tidak cocok, pembayaran tidak dianggap berhasil dan dicatat sebagai error untuk diperiksa.
+- Jika jumlah atau mata uang di webhook tidak cocok, pembayaran masuk `review_required`: tiket tidak terbit, dan dananya tetap terlacak sampai di-refund.
+- Setiap perubahan status tercatat di tabel audit yang hanya bisa ditambah oleh aplikasi. Perintah admin wajib menyertakan nama operator dan alasan.
 - Tagihan dan refund dikirim ke provider dengan `payment_id` sebagai idempotency key.
 - Provider simulasi ditolak saat `ENV=production`: payment-service gagal start.
 - `checkout_url` dari provider harus HTTPS dan domainnya ada di allowlist (kecuali di lokal).

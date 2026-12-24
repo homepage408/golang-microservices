@@ -23,6 +23,7 @@ Rancangan: [04 §4.3](../pre-coding/04-database.md#43-outbox-relay), [03 §6](..
 | `pkg/kafkax/producer.go` | Producer sinkron idempoten |
 | `pkg/kafkax/consumer.go` | Consumer group, retry, DLQ, commit manual |
 | `pkg/kafkax/classify.go` | Membedakan error permanen, sementara, dan dependensi mati |
+| `tools/dlq/` | Melihat dan memutar ulang pesan DLQ |
 | `pkg/jobs/` | Menjalankan pekerjaan berkala dengan jitter dan shutdown rapi |
 | `user-service/internal/delivery/consumer/` | Handler `user.registered` |
 
@@ -33,7 +34,8 @@ Rancangan: [04 §4.3](../pre-coding/04-database.md#43-outbox-relay), [03 §6](..
 - [ ] **3. Consumer.** Auto-commit dimatikan. Offset di-commit hanya setelah handler sukses atau pesan masuk DLQ.
 - [ ] **4. Klasifikasi error.** Lihat tabel di bawah.
 - [ ] **5. Handler profil.** `INSERT ... ON CONFLICT DO NOTHING`.
-- [ ] **6. Retensi.** Hapus per batch kecil. `refresh_tokens` dihapus per family.
+- [ ] **6. Alat DLQ.** `make dlq-list` dan `make dlq-replay`. Pesan diputar ulang ke consumer group asalnya saja, bukan ke topik asal, supaya consumer lain tidak menerimanya lagi.
+- [ ] **7. Retensi.** Hapus per batch kecil. `refresh_tokens` dihapus per family.
 
 ## 4. Klasifikasi error consumer
 
@@ -57,6 +59,7 @@ Selama menunggu, handler harus berhenti begitu context sesi consumer selesai. Ka
 | Payload rusak | Integrasi | Masuk DLQ, pesan berikutnya tetap diproses |
 | DB mati | Integrasi | DLQ kosong, pesan diproses setelah DB hidup |
 | DLQ gagal ditulis | Unit | Offset tidak di-commit |
+| Putar ulang DLQ | Integrasi | Pesan diproses consumer asalnya; consumer group lain tidak menerimanya |
 | Shutdown | Integrasi | Pesan yang sedang diproses selesai lalu di-commit |
 | Retensi | Integrasi | Hanya data yang melewati batas yang terhapus |
 

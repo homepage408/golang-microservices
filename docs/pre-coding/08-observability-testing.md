@@ -28,7 +28,7 @@ Redis dan Kafka mati tidak membuat service *not ready*, karena keduanya punya ja
 
 Latensi dan error per route/RPC, pemakaian pool DB, umur event tertua di outbox, consumer lag, jumlah pesan DLQ, dan jumlah kejadian reuse.
 
-Metrik bisnis: pesanan dibuat, dikonfirmasi, dan kedaluwarsa; waktu dari pembayaran sampai konfirmasi; jumlah refund; hasil [pemeriksaan stok](04-database.md#125-pemeriksaan-stok).
+Metrik bisnis: pesanan dibuat, dikonfirmasi, dan kedaluwarsa; waktu dari pembayaran sampai konfirmasi; jumlah refund; pembayaran `review_required`; [pembayaran yang belum terselesaikan](04-database.md#124-webhook-pembayaran); hasil [pemeriksaan stok](04-database.md#125-pemeriksaan-stok).
 
 ## 5. Strategi testing
 
@@ -72,6 +72,19 @@ Semua test dijalankan dengan `-race`.
 | Harga | Field harga dari client ditolak |
 | Notifikasi | Event ganda menghasilkan satu baris; SMTP mati lalu pulih, email tetap terkirim |
 | Shutdown | Request dan pesan yang sedang berjalan selesai saat `SIGTERM` |
+
+| Audit | Setiap perubahan status punya satu baris transisi; role aplikasi tidak bisa mengubah atau menghapusnya |
+| Jumlah tidak cocok | `review_required`, tidak ada tiket, admin bisa me-refund |
+| Belum terselesaikan | Tahan `payment.succeeded` di DLQ: job mencatat error, dan hilang setelah pesan diputar ulang |
+
+### Aturan menulis test
+
+- **Waktu:** batas waktu bisnis dihitung dengan `now()` milik database, supaya semua replika memakai jam yang sama. Test mengatur kolom seperti `expires_at` ke masa lalu, bukan memalsukan jam. Jam palsu hanya untuk logika di Go, misalnya masa berlaku JWT.
+- **Tanpa `sleep` tetap:** tunggu kondisi dengan batas waktu.
+- **Setiap route terproteksi** diuji tanpa token (401), dengan role yang salah (403), dan dengan data milik orang lain (404).
+- **Nilai batas** ikut diuji: 0, negatif, daftar kosong, `limit` melebihi maksimal.
+- **Migrasi kedua dan seterusnya** diuji pada database yang sudah berisi data.
+- **Database tidak di-mock.** Yang dipalsukan hanya pihak luar, seperti provider pembayaran.
 
 Setelah setiap test yang menyentuh stok, query pemeriksaan stok harus kosong.
 

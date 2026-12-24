@@ -208,6 +208,8 @@ stateDiagram-v2
         [*] --> pending
         pending --> succeeded: webhook berhasil
         pending --> failed: webhook gagal
+        pending --> review_required: jumlah tidak cocok
+        review_required --> refund_pending: keputusan admin
         pending --> expired_payment: lewat batas waktu
         failed --> succeeded: webhook terlambat
         expired_payment --> succeeded: webhook terlambat
@@ -235,7 +237,9 @@ Pola yang dipakai adalah **choreography**: tidak ada koordinator pusat, setiap s
 | Webhook dikirim berulang | Ditolak primary key `payment_webhook_events`, tanpa efek |
 | Webhook tidak pernah datang | Job rekonsiliasi menanyakan status ke provider setiap 5 menit |
 | Provider gagal saat membuat tagihan | `503`. Permintaan berikutnya memakai `payment_id` yang sama, jadi tagihan tidak ganda. |
-| Provider gagal saat refund | Dicoba lagi dengan backoff; setelah 10 kali gagal, dicatat sebagai error untuk ditangani manual |
+| Provider gagal saat refund | Dicoba lagi dengan backoff. Setelah 10 kali gagal, `next_refund_at` dikosongkan dan error dicatat; admin melanjutkannya dengan `make payment-retry-refund`. |
+| **Jumlah bayar tidak cocok** | Status `review_required`, tiket tidak terbit, user tidak bisa membayar lagi. Admin me-refund jumlah yang diterima dengan `make payment-refund-review`. |
+| **Sudah bayar, tiket belum terbit** | Job memeriksa setiap 5 menit dan mencatat error jika lebih dari 15 menit. Penyebab yang mungkin adalah pesan di DLQ, yang bisa diputar ulang. |
 
 ### Pembayaran terlambat
 
