@@ -2,6 +2,8 @@
 
 Urutan mengikuti milestone PRD. Setiap tahap harus lulus syarat selesainya sebelum lanjut, dan setiap tahap menghasilkan sesuatu yang bisa dijalankan.
 
+Rincian langkah, file, dan kasus uji setiap tahap ada di [docs/plan-be](../plan-be/README.md).
+
 ```mermaid
 flowchart LR
     T0[0 Kerangka] --> T1[1 Infrastruktur] --> T2[2 gRPC] --> T3[3 Auth dan user]

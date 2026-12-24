@@ -481,6 +481,7 @@ Urutan lock selalu sama di semua transaksi: baris `bookings` dulu, lalu `ticket_
 
 1. Baca harga dan `event_title` dari `ticket_inventory`, lalu hitung total di server.
 2. `INSERT bookings`. Bentrok pada `bookings_idempotency_key` berarti request diulang: kembalikan pesanan lama jika `request_hash` sama, atau `409` jika berbeda.
+   - Request ulang yang datang **bersamaan** bisa gagal lebih dulu di `bookings_one_pending_idx`. Jadi saat index itu dilanggar: rollback, cari pesanan lewat `(user_id, idempotency_key)`, dan baru balas `409 PENDING_BOOKING_EXISTS` jika tidak ditemukan.
 3. Untuk setiap jenis tiket, tahan stok dengan update bersyarat berikut, lalu `INSERT booking_items`.
 
 ```sql
