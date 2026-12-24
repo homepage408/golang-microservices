@@ -17,7 +17,7 @@ LDFLAGS := -X $(MODULE)/pkg/buildinfo.version=$(VERSION) -X $(MODULE)/pkg/buildi
 
 .PHONY: help
 help: ## Show this help
-	@grep -hE '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
+	@grep -hE '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
 
 .PHONY: build
 build: ## Compile all packages
@@ -26,6 +26,10 @@ build: ## Compile all packages
 .PHONY: test
 test: ## Run unit tests with the race detector
 	go test -race ./...
+
+.PHONY: test-integration
+test-integration: ## Run integration tests, needs Docker
+	go test -race -tags integration ./test/integration/...
 
 .PHONY: lint
 lint: ## Check formatting, code quality and dependency rules
@@ -46,3 +50,48 @@ tidy: ## Tidy go.mod and go.sum
 .PHONY: tidy-check
 tidy-check: ## Fail when go.mod or go.sum is not tidy
 	go mod tidy -diff
+
+# --- Local environment --------------------------------------------------------
+
+.PHONY: env
+env: ## Create .env with random local passwords
+	@scripts/gen-env.sh
+
+.PHONY: up
+up: env ## Start local dependencies and create Kafka topics
+	docker compose up -d --wait postgres redis kafka mailpit
+	@set -a && . ./.env && set +a && go run ./tools/topics
+
+.PHONY: down
+down: ## Stop local dependencies, keep their data
+	docker compose down
+
+.PHONY: reset
+reset: ## Stop local dependencies and DELETE their data
+	@read -r -p "Delete all local data of this project? Type yes: " answer && [ "$$answer" = yes ]
+	docker compose down --volumes
+
+# --- Migrations: make migrate-up [SERVICE=auth] --------------------------------
+
+SERVICES := $(patsubst services/%-service/migrations,%,$(wildcard services/*-service/migrations))
+
+.PHONY: migrate-up
+migrate-up: ## Apply migrations of all services, or of SERVICE
+	@set -e; for s in $(or $(SERVICE),$(SERVICES)); do \
+		scripts/with-env.sh $$s migrator go run ./tools/migrate services/$$s-service/migrations up; done
+
+.PHONY: migrate-down
+migrate-down: ## Revert the latest migration of SERVICE
+	@test -n "$(SERVICE)" || { echo "SERVICE is required, for example SERVICE=auth" >&2; exit 1; }
+	@scripts/with-env.sh $(SERVICE) migrator go run ./tools/migrate services/$(SERVICE)-service/migrations down
+
+.PHONY: migrate-new
+migrate-new: ## Create empty migration files, needs SERVICE and NAME
+	@scripts/new-migration.sh "$(SERVICE)" "$(NAME)"
+
+# --- Services -----------------------------------------------------------------
+
+.PHONY: run-auth run-user
+run-auth run-user: run-%: ## Run a service on the host, for example run-auth
+	@mkdir -p bin && go build -ldflags "$(LDFLAGS)" -o bin/$*-service ./services/$*-service/cmd
+	@exec scripts/with-env.sh $* app bin/$*-service
