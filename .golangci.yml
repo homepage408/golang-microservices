@@ -1,5 +1,9 @@
 version: "2"
 
+run:
+  build-tags:
+    - integration
+
 linters:
   default: standard
   enable:
@@ -51,6 +55,13 @@ linters:
           deny:
             - pkg: github.com/homepage408/golang-microservices/services
               desc: shared packages must not depend on a service
+
+  exclusions:
+    rules:
+      # Tests need made-up credentials and check that secrets are redacted.
+      - path: _test\.go$
+        linters: [gosec]
+        text: "^G(101|117):"
 
 formatters:
   enable:
