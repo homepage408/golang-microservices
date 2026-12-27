@@ -14,6 +14,9 @@ import (
 	"github.com/homepage408/golang-microservices/pkg/redisx"
 	"github.com/homepage408/golang-microservices/services/user-service/internal/config"
 	grpcdelivery "github.com/homepage408/golang-microservices/services/user-service/internal/delivery/grpc"
+	"github.com/homepage408/golang-microservices/services/user-service/internal/infrastructure/authclient"
+	"github.com/homepage408/golang-microservices/services/user-service/internal/repository"
+	"github.com/homepage408/golang-microservices/services/user-service/internal/usecase"
 )
 
 const optionalCheckTimeout = 3 * time.Second
@@ -47,6 +50,19 @@ func Build(ctx context.Context, cfg config.Config, log *slog.Logger, m *lifecycl
 		log.Warn("kafka is not reachable yet", "error", err)
 	}
 
+	authConn, err := authclient.Dial(cfg.AuthAddr, cfg.TLS)
+	if err != nil {
+		return err
+	}
+	m.OnClose("auth client", func(context.Context) error { return authConn.Close() })
+
+	profiles := usecase.New(
+		repository.NewProfiles(db),
+		repository.NewCache(redis, cfg.CacheTTL, log),
+		authclient.New(authConn),
+		log,
+	)
+
 	server, err := grpcx.NewServer(grpcx.ServerOptions{
 		Addr: cfg.GRPCAddr, TLS: cfg.TLS, Log: log,
 		Allowed:      grpcdelivery.AllowedCallers,
@@ -56,7 +72,7 @@ func Build(ctx context.Context, cfg config.Config, log *slog.Logger, m *lifecycl
 	if err != nil {
 		return err
 	}
-	userv1.RegisterUserServiceServer(server.Registrar(), &grpcdelivery.Server{})
+	userv1.RegisterUserServiceServer(server.Registrar(), grpcdelivery.NewServer(profiles))
 	m.Go("grpc server", server.Run)
 	return nil
 }
