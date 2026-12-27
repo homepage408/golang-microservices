@@ -13,14 +13,14 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	eventsv1 "github.com/homepage408/golang-microservices/gen/events/v1"
+	"github.com/homepage408/golang-microservices/pkg/events"
 	"github.com/homepage408/golang-microservices/pkg/outbox"
 	"github.com/homepage408/golang-microservices/services/auth-service/internal/domain"
 )
 
 const (
-	topicUserRegistered = "user.registered"
-	emailConstraint     = "users_email_lower_key"
-	uniqueViolation     = "23505"
+	emailConstraint = "users_email_lower_key"
+	uniqueViolation = "23505"
 
 	userColumns = `id, email, password_hash, full_name, role, status = 'active', created_at`
 )
@@ -63,7 +63,7 @@ func (r *Users) Create(ctx context.Context, email, passwordHash, fullName string
 			return err
 		}
 		return outbox.Write(ctx, tx, outbox.Event{
-			ID: eventID.String(), Topic: topicUserRegistered, Key: user.ID,
+			ID: eventID.String(), Topic: events.UserRegistered, Key: user.ID,
 			Payload: &eventsv1.UserRegistered{
 				EventId: eventID.String(), OccurredAt: timestamppb.New(user.CreatedAt),
 				UserId: user.ID, Email: user.Email, FullName: user.FullName,

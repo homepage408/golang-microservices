@@ -1,4 +1,4 @@
-// Package kafkax creates the Kafka client of a service.
+// Package kafkax publishes and consumes Kafka messages.
 package kafkax
 
 import (
@@ -42,6 +42,10 @@ func (c Config) Validate(env config.Environment) error {
 // NewClient returns a client that connects on first use, because services must
 // keep working while Kafka is down. The caller must close the client.
 func NewClient(c Config, clientID string) (sarama.Client, error) {
+	return newClient(c, clientID, func(*sarama.Config) {})
+}
+
+func newClient(c Config, clientID string, adjust func(*sarama.Config)) (sarama.Client, error) {
 	sc := sarama.NewConfig()
 	sc.ClientID = clientID
 	// The protocol version is pinned, so that a library update cannot change it.
@@ -51,6 +55,8 @@ func NewClient(c Config, clientID string) (sarama.Client, error) {
 	sc.Net.WriteTimeout = 10 * time.Second
 	// Without a full metadata fetch, creating the client needs no connection.
 	sc.Metadata.Full = false
+	sc.Metadata.Timeout = 10 * time.Second
+	sc.Metadata.AllowAutoTopicCreation = false
 	if c.TLS {
 		sc.Net.TLS.Enable = true
 		sc.Net.TLS.Config = &tls.Config{MinVersion: tls.VersionTLS12}
@@ -61,6 +67,8 @@ func NewClient(c Config, clientID string) (sarama.Client, error) {
 		sc.Net.SASL.User = c.Username
 		sc.Net.SASL.Password = c.Password.Reveal()
 	}
+
+	adjust(sc)
 
 	client, err := sarama.NewClient(c.Brokers, sc)
 	if err != nil {

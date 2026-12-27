@@ -1,5 +1,6 @@
-// Command topics creates all Kafka topics and one dead letter queue per
-// consumer group. It is safe to run again: existing topics are left unchanged.
+// Command topics creates all Kafka topics, and one retry topic and dead letter
+// queue per consumer group. It is safe to run again: existing topics are left
+// unchanged.
 package main
 
 import (
@@ -12,35 +13,13 @@ import (
 	"github.com/IBM/sarama"
 
 	"github.com/homepage408/golang-microservices/pkg/config"
+	"github.com/homepage408/golang-microservices/pkg/events"
 	"github.com/homepage408/golang-microservices/pkg/kafkax"
 )
 
 const (
 	topicRetention = 7 * 24 * time.Hour
 	dlqRetention   = 14 * 24 * time.Hour
-)
-
-// The lists mirror docs/pre-coding/05-api-contract.md, section 3.1.
-var (
-	topics = []string{
-		"user.registered",
-		"event.published",
-		"payment.succeeded",
-		"booking.confirmed",
-		"booking.expired",
-		"booking.payment_rejected",
-		"payment.refunded",
-	}
-	consumerGroups = []string{
-		"user-service.user.registered",
-		"booking-service.event.published",
-		"booking-service.payment.succeeded",
-		"notification-service.booking.confirmed",
-		"payment-service.booking.confirmed",
-		"notification-service.booking.expired",
-		"payment-service.booking.payment_rejected",
-		"notification-service.payment.refunded",
-	}
 )
 
 type topicsConfig struct {
@@ -99,16 +78,20 @@ func run() (err error) {
 		return nil
 	}
 
+	topics, groups := events.Topics(), events.Groups()
 	for _, name := range topics {
 		if err := create(name, cfg.Partitions, topicRetention); err != nil {
 			return err
 		}
 	}
-	for _, group := range consumerGroups {
-		if err := create(group+".dlq", 1, dlqRetention); err != nil {
+	for _, group := range groups {
+		if err := create(events.RetryTopic(group), 1, topicRetention); err != nil {
+			return err
+		}
+		if err := create(events.DeadLetterTopic(group), 1, dlqRetention); err != nil {
 			return err
 		}
 	}
-	fmt.Printf("%d topics ready, %d created\n", len(topics)+len(consumerGroups), created)
+	fmt.Printf("%d topics ready, %d created\n", len(topics)+2*len(groups), created)
 	return nil
 }

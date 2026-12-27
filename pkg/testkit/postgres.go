@@ -33,8 +33,8 @@ var services = []string{"auth", "user", "event", "booking", "payment", "notifica
 
 // Postgres is a server with the databases and roles of all services.
 type Postgres struct {
-	host string
-	port uint16
+	port      uint16
+	container testcontainers.Container
 }
 
 // StartPostgres runs PostgreSQL with the same init script as local
@@ -50,9 +50,10 @@ func StartPostgres(t testing.TB) *Postgres {
 		env[prefix+"_DB_MIGRATOR_PASSWORD"] = testPassword
 	}
 
+	port := reservePort(t)
 	container, err := testcontainers.Run(ctx, postgresImage,
 		testcontainers.WithEnv(env),
-		testcontainers.WithExposedPorts("5432/tcp"),
+		withFixedPort("5432/tcp", port),
 		testcontainers.WithFiles(testcontainers.ContainerFile{
 			HostFilePath:      filepath.Join(RepoRoot(), "deploy", "postgres", "init.sh"),
 			ContainerFilePath: "/docker-entrypoint-initdb.d/10-init.sh",
@@ -69,21 +70,30 @@ func StartPostgres(t testing.TB) *Postgres {
 		t.Fatalf("start postgres: %v", err)
 	}
 
-	host, err := container.Host(ctx)
-	if err != nil {
-		t.Fatalf("postgres host: %v", err)
+	return &Postgres{port: port, container: container}
+}
+
+// Stop simulates an outage. Start ends it, with the same data and address.
+func (p *Postgres) Stop(t testing.TB) {
+	t.Helper()
+	timeout := 5 * time.Second
+	if err := p.container.Stop(t.Context(), &timeout); err != nil {
+		t.Fatalf("stop postgres: %v", err)
 	}
-	port, err := container.MappedPort(ctx, "5432/tcp")
-	if err != nil {
-		t.Fatalf("postgres port: %v", err)
+}
+
+// Start runs the server again after Stop.
+func (p *Postgres) Start(t testing.TB) {
+	t.Helper()
+	if err := p.container.Start(t.Context()); err != nil {
+		t.Fatalf("start postgres again: %v", err)
 	}
-	return &Postgres{host: host, port: port.Num()}
 }
 
 // Config returns the settings to connect to the database of a service.
 func (p *Postgres) Config(service string, role Role) postgres.Config {
 	return postgres.Config{
-		Host: p.host, Port: p.port,
+		Host: loopback, Port: p.port,
 		Name: service + "_db", User: service + "_" + string(role),
 		Password: config.Secret(testPassword), SSLMode: "disable",
 		MaxConns: 10, MinConns: 0,
