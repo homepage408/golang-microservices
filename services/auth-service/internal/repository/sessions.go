@@ -37,6 +37,21 @@ func (r *Sessions) Start(ctx context.Context, userID string, token domain.NewTok
 	return expiresAt, nil
 }
 
+// DeleteExpired removes all tokens of up to limit sessions that could not be
+// continued for more than 7 days, and returns the number of tokens. Until then,
+// a stolen token is still recognized. Sessions are removed as a whole.
+func (r *Sessions) DeleteExpired(ctx context.Context, limit int) (int64, error) {
+	tag, err := r.db.Exec(ctx, `
+		DELETE FROM refresh_tokens WHERE family_id IN (
+			SELECT DISTINCT family_id FROM refresh_tokens
+			 WHERE family_expires_at < now() - interval '7 days'
+			 LIMIT $1)`, limit)
+	if err != nil {
+		return 0, fmt.Errorf("delete expired sessions: %w", err)
+	}
+	return tag.RowsAffected(), nil
+}
+
 // InTx implements usecase.Sessions.
 func (r *Sessions) InTx(ctx context.Context, fn func(usecase.SessionTx) error) error {
 	return pgx.BeginFunc(ctx, r.db, func(tx pgx.Tx) error { return fn(sessionTx{tx}) })

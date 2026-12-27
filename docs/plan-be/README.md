@@ -8,7 +8,7 @@ Rincian kerja dari [09 — Rencana implementasi](../pre-coding/09-rencana-implem
 | 1 | [Fondasi dan infrastruktur](2026-12-24-tahap-1-infrastruktur.md) | 1 | M | Completed |
 | 2 | [Protobuf dan komunikasi](2026-12-24-tahap-2-grpc-gateway.md) | 2 | M | Completed |
 | 3 | [Auth dan user](2026-12-24-tahap-3-auth-user.md) | 3 | L | Completed |
-| 4 | [Outbox dan Kafka](2026-12-24-tahap-4-outbox-kafka.md) | 4 | M | Draft |
+| 4 | [Outbox dan Kafka](2026-12-24-tahap-4-outbox-kafka.md) | 4 | M | Completed |
 | 5 | [event-service](2026-12-24-tahap-5-event-service.md) | 5 | M | Draft |
 | 6 | [booking-service](2026-12-24-tahap-6-booking-service.md) | 6 | L | Draft |
 | 7 | [payment-service](2026-12-24-tahap-7-payment-service.md) | 7 | L | Draft |

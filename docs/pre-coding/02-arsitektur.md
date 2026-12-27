@@ -60,8 +60,11 @@ Satu Go module untuk seluruh repo: `github.com/homepage408/golang-microservices`
 ├── gen/                        # hasil generate, di-commit
 ├── pkg/
 │   ├── apperror/               # kode error dan pemetaan gRPC/HTTP
+│   ├── backoff/                # jeda antar percobaan ulang
 │   ├── config/                 # pembacaan env
+│   ├── events/                 # nama topik dan consumer group
 │   ├── grpcx/                  # interceptor, client dan server gRPC
+│   ├── jobs/                   # pekerjaan berkala, misalnya hapus data lama
 │   ├── jwtx/                   # tanda tangan dan verifikasi JWT
 │   ├── kafkax/                 # client, producer, consumer, retry, DLQ
 │   ├── lifecycle/              # start dan shutdown berurutan

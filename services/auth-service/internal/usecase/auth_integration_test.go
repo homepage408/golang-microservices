@@ -94,6 +94,7 @@ func TestAuth(t *testing.T) {
 	t.Run("disabled user", f.disabled)
 	t.Run("logout", f.logout)
 	t.Run("role change", f.roleChange)
+	t.Run("old sessions are deleted", f.cleanup)
 	t.Run("logs hold no secrets", func(t *testing.T) {
 		if logs := f.logs.String(); strings.Contains(logs, pass) || strings.Contains(logs, "@example.com") || !strings.Contains(logs, "refresh_token_reuse") {
 			t.Errorf("unexpected log content: %s", logs)
@@ -119,6 +120,42 @@ func (f *fixture) newSession(t *testing.T) (domain.User, usecase.Tokens) {
 		t.Fatal(err)
 	}
 	return user, tokens
+}
+
+func (f *fixture) cleanup(t *testing.T) {
+	user, first := f.newSession(t)
+	if _, err := f.auth.Refresh(t.Context(), first.Refresh); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.auth.Login(t.Context(), user.Email, pass); err != nil {
+		t.Fatal(err)
+	}
+	// The first session has two tokens and ended long ago, the second one ended
+	// less than 7 days ago.
+	age := func(where, ago string) {
+		t.Helper()
+		if _, err := f.db.Exec(t.Context(), `
+			UPDATE refresh_tokens SET expires_at = now() - $2::interval, family_expires_at = now() - $2::interval
+			 WHERE user_id = $1 AND family_id `+where+` (SELECT family_id FROM refresh_tokens WHERE is_revoked AND user_id = $1)`,
+			user.ID, ago); err != nil {
+			t.Fatal(err)
+		}
+	}
+	age("IN", "7 days 1 hour")
+	age("NOT IN", "6 days 23 hours")
+
+	others := query[int](t, f, `SELECT count(*) FROM refresh_tokens WHERE user_id <> $1`, user.ID)
+	for i, want := range []int64{2, 0} {
+		if n, err := repository.NewSessions(f.db).DeleteExpired(t.Context(), 1); err != nil || n != want {
+			t.Errorf("call %d: removed %d tokens, %v, want %d", i, n, err, want)
+		}
+	}
+	if n := query[int](t, f, `SELECT count(*) FROM refresh_tokens WHERE user_id = $1`, user.ID); n != 1 {
+		t.Errorf("%d tokens left, want 1", n)
+	}
+	if n := query[int](t, f, `SELECT count(*) FROM refresh_tokens WHERE user_id <> $1`, user.ID); n != others {
+		t.Errorf("sessions of others: %d, want %d", n, others)
+	}
 }
 
 // query reads one value over a separate connection, so it only sees committed

@@ -221,7 +221,7 @@ UPDATE outbox_events
 RETURNING id, topic, message_key, payload, request_id;
 ```
 
-Setelah Kafka mengonfirmasi, isi `published_at`. Jika gagal, isi `last_error`; baris dicoba lagi setelah lease habis. Jaminannya *at-least-once*, jadi event ganda mungkin terjadi.
+Setelah Kafka mengonfirmasi, isi `published_at`. Jika gagal, isi `last_error`; baris dicoba lagi setelah 2, 4, 8, … detik, maksimal 30. Jika relay mati, baris dicoba lagi setelah lease habis. Jaminannya *at-least-once*, jadi event ganda mungkin terjadi, dan event yang diulang bisa datang setelah event yang lebih baru dengan key yang sama.
 
 ## 5. Retensi
 

@@ -67,14 +67,14 @@ Untuk rate limit dan cache, context per operasi dibatasi 200 ms, supaya Redis ya
 
 | Bagian | Pengaturan |
 | :--- | :--- |
-| Topik | 7 topik di [05](05-api-contract.md#31-daftar-topik), masing-masing 3 partisi; satu DLQ per consumer group, 1 partisi |
+| Topik | 7 topik di [05](05-api-contract.md#31-daftar-topik), masing-masing 3 partisi; satu topik retry dan satu DLQ per consumer group, masing-masing 1 partisi |
 | Replikasi | 1 di lokal; 3 dengan `min.insync.replicas=2` di produksi |
 | Retensi | 7 hari, DLQ 14 hari |
 | Pembuatan topik otomatis | Dimatikan |
 | Producer | Sinkron, `acks=all`, idempoten, kompresi Snappy |
 | Consumer | Consumer group, commit manual setelah sukses, mulai dari offset terlama |
 
-Usecase hanya mengenal interface `EventPublisher`, jadi Kafka bisa diganti tanpa mengubah logika bisnis.
+Usecase tidak mengenal Kafka: event ditulis repository ke outbox, dan consumer ada di lapisan delivery. Jadi Kafka bisa diganti tanpa mengubah logika bisnis.
 
 ## 5. Environment variable
 

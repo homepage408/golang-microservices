@@ -33,7 +33,7 @@ test: ## Run unit tests with the race detector
 # Without -count=1, Go would reuse old E2E results: it does not see that the test
 # builds the services.
 test-integration: ## Run integration and E2E tests, needs Docker
-	go test -race -count=1 -tags integration ./test/... ./services/...
+	go test -race -count=1 -tags integration ./test/... ./services/... ./pkg/...
 
 .PHONY: lint
 lint: ## Check formatting, code quality and dependency rules
@@ -91,6 +91,14 @@ certs: ## Create local mTLS certificates, used with LOCAL_MTLS=true
 up: env ## Start local dependencies and create Kafka topics
 	docker compose up -d --wait
 	@set -a && . ./.env && set +a && go run ./tools/topics
+
+.PHONY: dlq-list dlq-replay
+dlq-list: ## Count dead letters, or list those of GROUP
+	@set -a && . ./.env && set +a && go run ./tools/dlq list $(if $(GROUP),"$(GROUP)")
+
+dlq-replay: ## Hand the dead letters of GROUP to that consumer group again
+	@test -n "$(GROUP)" || { echo "GROUP is required, see make dlq-list" >&2; exit 1; }
+	@set -a && . ./.env && set +a && go run ./tools/dlq replay "$(GROUP)"
 
 .PHONY: db-setup
 db-setup: env ## Create the databases and roles on an existing PostgreSQL server

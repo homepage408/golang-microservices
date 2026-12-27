@@ -696,6 +696,8 @@ message PaymentRefunded {
 | `payment.refunded` | payment | notification | `booking_id` | Email refund |
 
 - Setiap consumer group punya DLQ sendiri, misalnya `payment-service.booking.confirmed.dlq`, sehingga pesan yang gagal di satu consumer tidak ikut diputar ulang ke consumer lain.
+- Setiap consumer group juga punya topik `<group>.retry`, yang hanya dibaca group itu. Pesan DLQ diputar ulang lewat topik ini, lalu dihapus dari DLQ.
+- Pesan DLQ membawa header `dlq_origin_topic`, `dlq_origin_partition`, `dlq_origin_offset`, `dlq_reason`, dan `dlq_failed_at`. Alasannya tidak pernah memuat isi pesan.
 - Consumer group bernama `<service>.<topik>`, misalnya `booking-service.payment.succeeded`.
 - Isi pesan berupa JSON hasil `protojson`: skemanya dijaga proto, tetapi tetap mudah dibaca saat debug.
 - Header: `event_type`, `event_version`, `request_id`.

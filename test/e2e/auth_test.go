@@ -53,11 +53,13 @@ type platform struct {
 	url     string
 	bin     string
 	authEnv []string
+	pg      *testkit.Postgres
 	redis   *testkit.Redis
 	logs    *output
 }
 
-func start(t *testing.T) *platform {
+// start does not need Kafka to be running: only events depend on it.
+func start(t *testing.T, kafkaAddr string) *platform {
 	t.Helper()
 	p := &platform{bin: t.TempDir(), logs: &output{}}
 
@@ -72,7 +74,7 @@ func start(t *testing.T) *platform {
 		}
 	}
 	pg := testkit.StartPostgres(t)
-	p.redis = testkit.StartRedis(t)
+	p.pg, p.redis = pg, testkit.StartRedis(t)
 	pg.Migrate(t, "auth")
 	pg.Migrate(t, "user")
 
@@ -83,8 +85,7 @@ func start(t *testing.T) *platform {
 	common := []string{
 		"ENV=local", "LOG_LEVEL=debug", "SHUTDOWN_TIMEOUT=5s",
 		"REDIS_ADDR=" + p.redis.Config.Addr, "REDIS_PASSWORD=" + p.redis.Config.Password.Reveal(), "REDIS_TLS=false",
-		// Kafka is not running: nothing in this test may depend on it.
-		"KAFKA_BROKERS=127.0.0.1:1", "KAFKA_TLS=false",
+		"KAFKA_BROKERS=" + kafkaAddr, "KAFKA_TLS=false",
 		"JWT_ISSUER=e2e", "JWT_AUDIENCE=e2e", "JWT_KEY_ID=k1",
 		"AUTH_GRPC_ADDR=" + authAddr, "USER_GRPC_ADDR=" + userAddr,
 	}
@@ -141,7 +142,7 @@ func (p *platform) run(t *testing.T, name string, env []string) {
 		kill := time.AfterFunc(15*time.Second, func() { _ = cmd.Process.Kill() })
 		defer kill.Stop()
 		if err := cmd.Wait(); err != nil {
-			t.Errorf("%s did not stop cleanly: %v", name, err)
+			t.Errorf("%s did not stop cleanly: %v\n%s", name, err, p.logs)
 		}
 	})
 }
@@ -266,8 +267,9 @@ func decode(t *testing.T, segment string) (claims map[string]any) {
 }
 
 func TestAuth(t *testing.T) {
-	p := start(t)
-	var secrets []string // must never show up in the logs
+	t.Parallel()
+	p := start(t, "127.0.0.1:1") // nothing listens there
+	var secrets []string         // must never show up in the logs
 
 	t.Run("a new user sees the profile at once", func(t *testing.T) {
 		b := p.browser(t, "198.51.100.1")

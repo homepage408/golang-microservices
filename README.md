@@ -2,7 +2,7 @@
 
 Platform pemesanan tiket event berbasis microservices, dibangun dengan Go, Gin, gRPC, PostgreSQL, Redis, dan Kafka.
 
-> **Status:** Tahap 3, auth dan user. Register, login, refresh, logout, dan `/users/me` sudah berjalan. Event registrasi sudah disimpan, tetapi baru dikirim ke Kafka di Tahap 4.
+> **Status:** Tahap 4, outbox dan Kafka. Register, login, refresh, logout, dan `/users/me` sudah berjalan, dan setiap registrasi mengirim event yang membuat profil di user-service. Berikutnya event-service.
 
 ## Prasyarat
 
@@ -23,6 +23,8 @@ make run-user    # di terminal terpisah
 make run-gateway # di terminal terpisah, http://127.0.0.1:18080
 ```
 
+Setelah mengambil versi baru, jalankan lagi `make up` dan `make migrate-up` untuk membuat topik dan tabel yang baru.
+
 Hentikan service dengan `Ctrl+C` dan dependensi dengan `make down`. Email lokal bisa dilihat di http://localhost:18025. Jika ada port yang bentrok, ubah di `.env`.
 
 ### Memakai PostgreSQL dan Redis yang sudah ada
@@ -40,7 +42,9 @@ Secara bawaan keduanya berjalan di container. Untuk memakai server yang sudah ad
 | `make help` | Menampilkan semua perintah |
 | `make build` | Mengompilasi semua paket |
 | `make test` | Menjalankan unit test dengan race detector |
-| `make test-integration` | Menjalankan test integrasi dan E2E dengan container PostgreSQL dan Redis |
+| `make test-integration` | Menjalankan test integrasi dan E2E dengan container PostgreSQL, Redis, dan Kafka |
+| `make dlq-list [GROUP=...]` | Menghitung pesan yang gagal diproses, atau menampilkan rinciannya untuk satu consumer group |
+| `make dlq-replay GROUP=...` | Mengirim ulang pesan gagal ke consumer group itu, setelah penyebabnya diperbaiki |
 | `make grant-organizer EMAIL=...` | Memberi role organizer setelah konfirmasi, berlaku setelah user refresh atau login lagi. Dibatalkan dengan `make revoke-organizer` |
 | `make keys` | Membuat kunci JWT lokal di `secrets/jwt` |
 | `make migrate-new SERVICE=auth NAME=...` | Membuat berkas migrasi kosong |
