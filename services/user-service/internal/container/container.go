@@ -6,11 +6,14 @@ import (
 	"log/slog"
 	"time"
 
+	userv1 "github.com/homepage408/golang-microservices/gen/user/v1"
+	"github.com/homepage408/golang-microservices/pkg/grpcx"
 	"github.com/homepage408/golang-microservices/pkg/kafkax"
 	"github.com/homepage408/golang-microservices/pkg/lifecycle"
 	"github.com/homepage408/golang-microservices/pkg/postgres"
 	"github.com/homepage408/golang-microservices/pkg/redisx"
 	"github.com/homepage408/golang-microservices/services/user-service/internal/config"
+	grpcdelivery "github.com/homepage408/golang-microservices/services/user-service/internal/delivery/grpc"
 )
 
 const optionalCheckTimeout = 3 * time.Second
@@ -43,5 +46,17 @@ func Build(ctx context.Context, cfg config.Config, log *slog.Logger, m *lifecycl
 	if err := kafkax.Ping(checkCtx, kafka); err != nil {
 		log.Warn("kafka is not reachable yet", "error", err)
 	}
+
+	server, err := grpcx.NewServer(grpcx.ServerOptions{
+		Addr: cfg.GRPCAddr, TLS: cfg.TLS, Log: log,
+		Allowed:      grpcdelivery.AllowedCallers,
+		Ready:        db.Ping,
+		DrainTimeout: cfg.DrainTimeout(),
+	})
+	if err != nil {
+		return err
+	}
+	userv1.RegisterUserServiceServer(server.Registrar(), &grpcdelivery.Server{})
+	m.Go("grpc server", server.Run)
 	return nil
 }
