@@ -135,7 +135,11 @@ run-gateway: ## Run the gateway on the host
 	@mkdir -p bin && go build -ldflags "$(LDFLAGS)" -o bin/gateway ./services/gateway/cmd
 	@exec scripts/with-env.sh gateway app bin/gateway
 
+# Emails are chosen by users. The value only reaches the shell as an environment
+# variable, and make does not expand it, so it cannot run commands.
+override export EMAIL := $(value EMAIL)
+
 .PHONY: grant-organizer revoke-organizer
-grant-organizer revoke-organizer: ## Change the role of the user with EMAIL
-	@test -n "$(EMAIL)" || { echo "EMAIL is required, for example EMAIL=budi@example.com" >&2; exit 1; }
-	@scripts/with-env.sh auth app go run ./services/auth-service/cmd/admin $@ "$(EMAIL)"
+grant-organizer revoke-organizer: ## Change the role of the user with EMAIL, asks first
+	@test -n "$$EMAIL" || { echo "EMAIL is required, for example EMAIL=budi@example.com" >&2; exit 1; }
+	@scripts/with-env.sh auth app go run ./services/auth-service/cmd/admin $@ "$$EMAIL"

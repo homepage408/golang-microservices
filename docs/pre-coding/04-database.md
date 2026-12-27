@@ -117,8 +117,11 @@ DROP TABLE IF EXISTS refresh_tokens;
 DROP TABLE IF EXISTS users;
 ```
 
+`000002_role_changes.up.sql` menambah tabel `role_changes`: siapa mengubah role siapa, dari apa menjadi apa, dan kapan. Barisnya ditulis dalam perintah SQL yang sama dengan perubahan role. Role `auth_app` tidak bisa mengubah atau menghapusnya.
+
 Alasan desain:
 
+- **`role_changes.user_id` tanpa foreign key**, supaya catatannya tetap ada setelah akun dihapus.
 - **`uuidv7()`** bawaan PostgreSQL 18; di server lokal yang lebih lama, `deploy/postgres/init.sh` membuat fungsi penggantinya. ID terurut waktu, jadi index lebih rapi daripada UUID acak dan tidak butuh ekstensi.
 - **`replaced_by` tanpa foreign key**, karena hanya jejak audit. Dengan begitu pembersihan token lama tidak terhambat urutan hapus.
 - **`family_expires_at`** membatasi umur sesi total. Tanpa kolom ini, sesi yang terus di-refresh tidak akan pernah berakhir.

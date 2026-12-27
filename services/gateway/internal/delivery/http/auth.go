@@ -63,7 +63,7 @@ func (h authHandler) login(c *gin.Context) {
 		writeError(c, err)
 		return
 	}
-	if !h.limits.perEmail(c, "login", req.Email, 5, time.Minute) {
+	if !h.limits.perEmail(c, "login", req.Email, 5, 30, time.Minute) {
 		return
 	}
 	resp, err := h.client.Login(c.Request.Context(), &authv1.LoginRequest{Email: req.Email, Password: req.Password})

@@ -13,7 +13,7 @@ import (
 // Register creates an account with the role "user".
 func (a *Auth) Register(ctx context.Context, email, password, fullName string) (domain.User, error) {
 	email, fullName = domain.NormalizeEmail(email), strings.TrimSpace(fullName)
-	if problems := slices.Concat(domain.CheckEmail(email), domain.CheckNewPassword(password), domain.CheckFullName(fullName)); len(problems) > 0 {
+	if problems := slices.Concat(domain.CheckNewEmail(email), domain.CheckNewPassword(password), domain.CheckFullName(fullName)); len(problems) > 0 {
 		return domain.User{}, invalid(problems)
 	}
 

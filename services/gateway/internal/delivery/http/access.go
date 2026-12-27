@@ -100,10 +100,14 @@ func (l limits) perUser(name string, count int64, per time.Duration) gin.Handler
 	}
 }
 
-// perEmail is called by the handler, once it knows the email.
-func (l limits) perEmail(c *gin.Context, name, email string, count int64, per time.Duration) bool {
+// perEmail is called by the handler, once it knows the email. One IP address only
+// gets fromIP attempts, so it cannot use up the total and lock out the owner of
+// the email. The total slows down guessing from many addresses.
+func (l limits) perEmail(c *gin.Context, name, email string, fromIP, total int64, per time.Duration) bool {
 	sum := sha256.Sum256([]byte(strings.ToLower(strings.TrimSpace(email))))
-	return l.allow(c, name+":email", hex.EncodeToString(sum[:16]), ratelimit.Limit{Count: count, Per: per})
+	subject := hex.EncodeToString(sum[:16])
+	return l.allow(c, name+":email-ip", subject+":"+ipSubject(c.ClientIP()), ratelimit.Limit{Count: fromIP, Per: per}) &&
+		l.allow(c, name+":email", subject, ratelimit.Limit{Count: total, Per: per})
 }
 
 // ipSubject treats an IPv6 /64 as one client, because a single customer

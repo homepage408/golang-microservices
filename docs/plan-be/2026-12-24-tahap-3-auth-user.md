@@ -93,4 +93,5 @@ Mengembalikan error domain dari dalam `tx.Do` akan membatalkan pencabutan family
 - **E2E ikut `make test-integration`.** Test di `test/e2e` menjalankan ketiga program asli dengan Kafka mati.
 - **Logout saat auth-service mati membalas `503`** dan mempertahankan cookie, supaya user tidak mengira sesinya sudah berakhir.
 - **Pembersihan token lama dan baris outbox** dikerjakan di Tahap 4 bersama job lain.
-- **Belum dijalankan:** `/cybersecurity diff` dan `/QA`, yang hanya bisa dimulai oleh pemilik project.
+- **`/cybersecurity diff` dijalankan 2026-12-27.** Tujuh temuan (dua Medium, lima Low) sudah diperbaiki: email berisi perintah shell, konfirmasi sebelum memberi role, limit login per email dan IP, gRPC tanpa TLS hanya di loopback, tabel `role_changes`, daftar password umum, dan `.gitignore` untuk salinan `.env`.
+- **Belum dijalankan:** `/QA`, yang hanya bisa dimulai oleh pemilik project.

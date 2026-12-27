@@ -340,6 +340,26 @@ func TestEveryRPCNeedsAllowedCallers(t *testing.T) {
 	}
 }
 
+func TestRunWithoutTLSNeedsLoopback(t *testing.T) {
+	t.Parallel()
+	stopped, cancel := context.WithCancel(t.Context())
+	cancel()
+	for addr, allowed := range map[string]bool{
+		"127.0.0.1:0": true, "localhost:0": true, "[::ffff:127.0.0.1]:0": true,
+		":0": false, "0.0.0.0:0": false, "[::]:0": false, "192.0.2.1:0": false, "example.com:0": false, "": false,
+	} {
+		server, err := NewServer(ServerOptions{Addr: addr, Log: slog.New(slog.DiscardHandler), Ready: healthy})
+		if err != nil {
+			t.Fatal(err)
+		}
+		// The context has ended, so an accepted address stops at once.
+		err = server.Run(stopped)
+		if refused := err != nil && strings.Contains(err.Error(), "without TLS"); refused == allowed {
+			t.Errorf("Run() on %q = %v, want allowed = %v", addr, err, allowed)
+		}
+	}
+}
+
 func TestTLSConfigValidate(t *testing.T) {
 	t.Parallel()
 	full := TLSConfig{CertFile: "a", KeyFile: "b", CAFile: "c"}

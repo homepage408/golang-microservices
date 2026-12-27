@@ -59,7 +59,7 @@ Untuk rate limit dan cache, context per operasi dibatasi 200 ms, supaya Redis ya
 
 | Key | Pemilik | TTL |
 | :--- | :--- | :--- |
-| `rl:{route}:{ip atau hash email atau user_id}` | gateway | Sesuai jendela limit |
+| `rl:{route}:{jenis}:{ip, hash email, atau user_id}` | gateway | Sesuai jendela limit |
 | `event:detail:v1:{event_id}` | event-service | 5 menit ± jitter, hanya event yang sudah dipublikasikan |
 | `user:profile:v1:{user_id}` | user-service | 5 menit ± jitter |
 
@@ -145,6 +145,8 @@ Usecase hanya mengenal interface `EventPublisher`, jadi Kafka bisa diganti tanpa
 
 **mTLS semua service, wajib di luar lokal:** `TLS_CERT_FILE`, `TLS_KEY_FILE` 🔒, `TLS_CA_FILE`. Nama service ditulis di SAN sertifikat, misalnya `auth-service`.
 
+Tanpa mTLS, `GRPC_ADDR` harus berupa alamat loopback seperti `127.0.0.1:50051`, jika tidak service menolak start. `make run-*` sudah mengaturnya.
+
 Di lokal, jalankan `make certs` lalu isi `LOCAL_MTLS=true` di `.env` untuk mencobanya.
 
 ## 6. Perintah Makefile
@@ -161,7 +163,7 @@ Di lokal, jalankan `make certs` lalu isi `LOCAL_MTLS=true` di `.env` untuk menco
 | `make migrate-up` / `make migrate-down` | Migrasi; `down` hanya mundur satu langkah |
 | `make run-<service>` | Menjalankan satu service, misalnya `make run-booking` |
 | `make run-all` | Menjalankan semua service dan fakepay |
-| `make grant-organizer EMAIL=...` / `make revoke-organizer EMAIL=...` | Memberi atau mencabut role organizer |
+| `make grant-organizer EMAIL=...` / `make revoke-organizer EMAIL=...` | Memberi atau mencabut role organizer, setelah menampilkan akunnya dan meminta konfirmasi |
 | `make dlq-list` / `make dlq-replay GROUP=...` | Melihat dan memutar ulang pesan DLQ |
 | `make payment-retry-refund ID=... OPERATOR=... REASON=...` | Melanjutkan refund yang berhenti |
 | `make payment-refund-review ID=... OPERATOR=... REASON=...` | Me-refund pembayaran `review_required` |

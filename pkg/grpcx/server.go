@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/netip"
 	"time"
 
 	"google.golang.org/grpc"
@@ -79,14 +80,28 @@ func NewServer(opts ServerOptions) (*Server, error) {
 // Registrar is where generated Register functions add their service.
 func (s *Server) Registrar() grpc.ServiceRegistrar { return s.grpc }
 
-// Run listens on the configured address and serves until ctx is done.
+// Run listens on the configured address and serves until ctx is done. Without
+// TLS it only accepts a loopback address.
 func (s *Server) Run(ctx context.Context) error {
+	if !s.opts.TLS.Enabled() && !isLoopback(s.opts.Addr) {
+		return fmt.Errorf("refusing to listen on %q without TLS, because callers are not verified: "+
+			"use a loopback address such as 127.0.0.1:50051, or configure TLS", s.opts.Addr)
+	}
 	var lc net.ListenConfig
 	lis, err := lc.Listen(ctx, "tcp", s.opts.Addr)
 	if err != nil {
 		return fmt.Errorf("listen: %w", err)
 	}
 	return s.Serve(ctx, lis)
+}
+
+func isLoopback(addr string) bool {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return false
+	}
+	ip, err := netip.ParseAddr(host)
+	return host == "localhost" || err == nil && ip.Unmap().IsLoopback()
 }
 
 // Serve accepts connections on lis until ctx is done, then finishes the calls

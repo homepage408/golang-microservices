@@ -62,6 +62,7 @@ HS256 tidak dipilih karena gateway harus memegang secret yang sama, sehingga keb
 - Hash dibuat ulang saat login jika parameternya sudah ketinggalan.
 - Jumlah proses hash bersamaan dibatasi (awal: 8 per instance). Jika penuh, balas `503`. Tanpa batas ini, banyak login bersamaan bisa menghabiskan memori.
 - Panjang 12–128 karakter, tanpa aturan komposisi.
+- Password baru ditolak jika ada di daftar sekitar 10.600 password bocor yang paling umum, tanpa membedakan huruf besar dan kecil.
 
 ## 5. Ancaman dan mitigasi
 
@@ -75,6 +76,8 @@ HS256 tidak dipilih karena gateway harus memegang secret yang sama, sehingga keb
 | JWT palsu (`alg: none`, tukar algoritma) | Algoritma dikunci |
 | Mengakses data user lain (IDOR) | ID user hanya dari JWT, `GetMe` tanpa parameter ID |
 | Menaikkan role sendiri | DTO eksplisit, field tak dikenal ditolak, role ditentukan server |
+| Mendaftar lebih dulu dengan email calon organizer | Perintah admin menampilkan akunnya dan meminta konfirmasi. Operator mencocokkan `user_id` dengan orangnya, karena email belum diverifikasi. |
+| Email berisi perintah shell | Register hanya menerima huruf, angka, dan `. _ % + ' -` sebelum `@`; Makefile meneruskan email lewat environment |
 | SQL injection | Query berparameter `pgx` |
 | Memalsukan IP untuk lolos rate limit | `SetTrustedProxies` eksplisit, default tidak mempercayai proxy mana pun |
 | Request besar atau lambat | Batas body 1 MiB, timeout baca/tulis HTTP, batas ukuran pesan gRPC |
@@ -92,6 +95,7 @@ HS256 tidak dipilih karena gateway harus memegang secret yang sama, sehingga keb
 - Algoritma GCRA (setara token bucket) di Redis, dijalankan atomik lewat Lua. Jatah terisi lagi sedikit demi sedikit, bukan sekaligus di akhir periode.
 - Alamat IPv6 dihitung per /64, karena satu pelanggan biasanya mendapat blok sebesar itu.
 - Key memakai hash email, bukan email asli.
+- Login dihitung ketat per pasangan email dan IP, lalu lebih longgar per email. Dengan begitu satu alamat tidak bisa menghabiskan jatah pemilik akun. Penyerang dengan enam alamat atau lebih masih bisa.
 - Jika Redis mati, gateway memakai limiter lokal di memori. Batasnya menjadi per instance, tetapi endpoint login tidak pernah terbuka tanpa batas.
 
 ## 7. Secret
@@ -108,7 +112,7 @@ HS256 tidak dipilih karena gateway harus memegang secret yang sama, sehingga keb
 | Private key mTLS | Masing-masing service |
 
 - Dimuat dari environment variable; di produksi diisi oleh secret manager.
-- `.env` tidak di-commit. `.env.example` hanya berisi nama variabel dan nilai yang bukan rahasia.
+- `.env` dan salinannya (`.env.*`) tidak di-commit. `.env.example` hanya berisi nama variabel dan nilai yang bukan rahasia.
 - Service gagal start jika secret kosong, atau jika `COOKIE_SECURE=false` di luar `ENV=local`.
 
 ## 8. Logging keamanan
@@ -131,7 +135,7 @@ HS256 tidak dipilih karena gateway harus memegang secret yang sama, sehingga keb
 
 - Role diperiksa di gateway **dan** di service. Kepemilikan selalu diperiksa di query, misalnya `WHERE id = $1 AND user_id = $2`.
 - Data milik orang lain dijawab `404`, supaya keberadaannya tidak bocor.
-- Role hanya bisa diubah lewat perintah `make grant-organizer EMAIL=...` di lingkungan server. Tidak ada jalur API untuk menaikkan role.
+- Role hanya bisa diubah lewat perintah `make grant-organizer EMAIL=...` di lingkungan server. Tidak ada jalur API untuk menaikkan role. Setiap perubahan tercatat di tabel `role_changes` bersama user sistem operasi yang menjalankannya.
 - Role baru berlaku setelah token di-refresh, maksimal 15 menit. Hal yang sama berlaku saat role dicabut.
 
 ## 11. Pembayaran

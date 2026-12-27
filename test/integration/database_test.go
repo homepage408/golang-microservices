@@ -24,7 +24,7 @@ func TestDatabases(t *testing.T) {
 	t.Parallel()
 	pg := testkit.StartPostgres(t)
 
-	for _, service := range []string{"auth", "user"} {
+	for service, latest := range map[string]uint{"auth": 2, "user": 1} {
 		t.Run(service+" migrations", func(t *testing.T) {
 			m, err := migrator.Open(pg.Config(service, testkit.Migrator), testkit.MigrationsDir(service))
 			if err != nil {
@@ -42,10 +42,10 @@ func TestDatabases(t *testing.T) {
 				run     func() error
 				version uint
 			}{
-				{"up", m.Up, 1},
-				{"down", m.Down, 0},
-				{"up again", m.Up, 1},
-				{"up without pending migrations", m.Up, 1},
+				{"up", m.Up, latest},
+				{"down", m.Down, latest - 1},
+				{"up again", m.Up, latest},
+				{"up without pending migrations", m.Up, latest},
 			} {
 				if err := step.run(); err != nil {
 					t.Fatalf("%s: %v", step.name, err)
@@ -70,6 +70,8 @@ func TestDatabases(t *testing.T) {
 			`ALTER TABLE users ADD COLUMN evil int`,
 			`DROP TABLE users`,
 			`TRUNCATE users CASCADE`,
+			`UPDATE role_changes SET operator = 'x'`,
+			`DELETE FROM role_changes`,
 			`UPDATE migrations.schema_migrations SET version = 0`,
 		} {
 			_, err := db.Exec(t.Context(), sql)

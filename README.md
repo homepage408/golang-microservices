@@ -41,7 +41,7 @@ Secara bawaan keduanya berjalan di container. Untuk memakai server yang sudah ad
 | `make build` | Mengompilasi semua paket |
 | `make test` | Menjalankan unit test dengan race detector |
 | `make test-integration` | Menjalankan test integrasi dan E2E dengan container PostgreSQL dan Redis |
-| `make grant-organizer EMAIL=...` | Memberi role organizer, berlaku setelah user refresh atau login lagi. Dibatalkan dengan `make revoke-organizer` |
+| `make grant-organizer EMAIL=...` | Memberi role organizer setelah konfirmasi, berlaku setelah user refresh atau login lagi. Dibatalkan dengan `make revoke-organizer` |
 | `make keys` | Membuat kunci JWT lokal di `secrets/jwt` |
 | `make migrate-new SERVICE=auth NAME=...` | Membuat berkas migrasi kosong |
 | `make migrate-down SERVICE=auth` | Membatalkan migrasi terakhir |

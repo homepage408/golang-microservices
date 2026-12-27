@@ -395,11 +395,21 @@ func (f *fixture) logout(t *testing.T) {
 func (f *fixture) roleChange(t *testing.T) {
 	user, tokens := f.newSession(t)
 	users := repository.NewUsers(f.db)
-	if id, err := users.ChangeRole(t.Context(), strings.ToUpper(user.Email), domain.RoleUser, domain.RoleOrganizer); err != nil || id != user.ID {
-		t.Fatalf("ChangeRole() = %q, %v", id, err)
+	const operator = "siti (uid 1000)"
+	if err := users.ChangeRole(t.Context(), user.ID, domain.RoleUser, domain.RoleOrganizer, operator); err != nil {
+		t.Fatal(err)
 	}
-	if _, err := users.ChangeRole(t.Context(), user.Email, domain.RoleUser, domain.RoleOrganizer); !errors.Is(err, domain.ErrNotFound) {
+	if err := users.ChangeRole(t.Context(), user.ID, domain.RoleUser, domain.RoleOrganizer, operator); !errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("second change: %v, want ErrNotFound", err)
+	}
+	// A change that cannot be recorded must not happen. The role is checked below.
+	if err := users.ChangeRole(t.Context(), user.ID, domain.RoleOrganizer, domain.RoleUser, ""); err == nil {
+		t.Error("changed a role without an operator")
+	}
+	if got := query[string](t, f, `
+		SELECT string_agg(concat_ws(',', from_role, to_role, operator), ';') FROM role_changes WHERE user_id = $1`,
+		user.ID); got != "user,organizer,"+operator {
+		t.Errorf("records = %q", got)
 	}
 	next, err := f.auth.Refresh(t.Context(), tokens.Refresh)
 	if err != nil {

@@ -5,11 +5,15 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
+	"os/user"
+	"strings"
 	"time"
 
 	"github.com/homepage408/golang-microservices/pkg/config"
@@ -18,6 +22,9 @@ import (
 	"github.com/homepage408/golang-microservices/services/auth-service/internal/domain"
 	"github.com/homepage408/golang-microservices/services/auth-service/internal/repository"
 )
+
+// timeout is for the database, not for the answer of the operator.
+const timeout = 30 * time.Second
 
 type adminConfig struct {
 	config.Base
@@ -29,9 +36,7 @@ func (c adminConfig) Validate() error {
 }
 
 func main() {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	if err := run(ctx, os.Args[1:]); err != nil {
+	if err := run(context.Background(), os.Args[1:]); err != nil {
 		fmt.Fprintln(os.Stderr, "admin:", err)
 		os.Exit(1)
 	}
@@ -50,25 +55,82 @@ func run(ctx context.Context, args []string) error {
 	default:
 		return fmt.Errorf("unknown command %q", args[0])
 	}
+	operator, err := operatorName()
+	if err != nil {
+		return err
+	}
 
 	cfg, err := config.Load[adminConfig]()
 	if err != nil {
 		return err
 	}
-	db, err := postgres.Open(ctx, cfg.DB)
+	openCtx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	db, err := postgres.Open(openCtx, cfg.DB)
 	if err != nil {
 		return err
 	}
 	defer db.Close()
+	users := repository.NewUsers(db)
 
-	id, err := repository.NewUsers(db).ChangeRole(ctx, domain.NormalizeEmail(args[1]), from, to)
-	if errors.Is(err, domain.ErrNotFound) {
+	account, err := users.ByEmail(openCtx, domain.NormalizeEmail(args[1]))
+	if err != nil && !errors.Is(err, domain.ErrNotFound) {
+		return err
+	}
+	if err != nil || account.Role != from || !account.Active {
 		return fmt.Errorf("no active user with this email has the role %q", from)
+	}
+	if err := confirm(os.Stdin, os.Stdout, account, to); err != nil {
+		return err
+	}
+
+	changeCtx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	// By ID, so that it is the account that was shown.
+	err = users.ChangeRole(changeCtx, account.ID, from, to, operator)
+	if errors.Is(err, domain.ErrNotFound) {
+		return errors.New("the account was changed in the meantime, try again")
 	}
 	if err != nil {
 		return err
 	}
 	logger.New(os.Stdout, slog.LevelInfo, "auth-service", string(cfg.Env)).
-		Info("role changed", "user_id", id, "from", from, "to", to, "operator", os.Getenv("USER"))
+		Info("role changed", "user_id", account.ID, "from", from, "to", to, "operator", operator)
 	return nil
+}
+
+// confirm shows the account first: emails are not verified, so anyone could have
+// registered with the address of an organizer.
+func confirm(in io.Reader, out io.Writer, account domain.User, to domain.Role) error {
+	// Users choose their name; %q keeps it from imitating other output.
+	_, err := fmt.Fprintf(out, `User ID:    %s
+Email:      %s
+Name:       %q
+Registered: %s
+Role:       %s, will become %s
+
+The email is not verified. Ask the person for the user_id they see in
+GET /api/v1/users/me, and compare it with the one above.
+Type yes to continue: `,
+		account.ID, account.Email, account.FullName, account.CreatedAt.Format(time.RFC1123), account.Role, to)
+	if err != nil {
+		return err
+	}
+	answer, err := bufio.NewReader(in).ReadString('\n')
+	if err != nil && !errors.Is(err, io.EOF) {
+		return err
+	}
+	if strings.TrimSpace(answer) != "yes" {
+		return errors.New("cancelled, nothing was changed")
+	}
+	return nil
+}
+
+// operatorName asks the system, because $USER can be set to anything.
+func operatorName() (string, error) {
+	u, err := user.Current()
+	if err != nil {
+		return "", fmt.Errorf("find operator: %w", err)
+	}
+	return fmt.Sprintf("%s (uid %s)", u.Username, u.Uid), nil
 }

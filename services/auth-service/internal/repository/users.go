@@ -99,12 +99,22 @@ func (r *Users) UpdatePasswordHash(ctx context.Context, id, oldHash, newHash str
 	return err
 }
 
-// ChangeRole changes the role of an active user and returns the user ID. It
+// ChangeRole changes the role of an active user and records who did it. It
 // returns domain.ErrNotFound unless the user currently has the role from.
-func (r *Users) ChangeRole(ctx context.Context, email string, from, to domain.Role) (id string, err error) {
-	user, err := queryUser(ctx, r.db,
-		`UPDATE users SET role = $3, updated_at = now()
-		  WHERE lower(email) = lower($1) AND role = $2 AND status = 'active' RETURNING `+userColumns,
-		email, from, to)
-	return user.ID, err
+func (r *Users) ChangeRole(ctx context.Context, id string, from, to domain.Role, operator string) error {
+	// One statement, so there is never a change without a record.
+	tag, err := r.db.Exec(ctx, `
+		WITH changed AS (
+			UPDATE users SET role = $3, updated_at = now()
+			 WHERE id = $1 AND role = $2 AND status = 'active' RETURNING id)
+		INSERT INTO role_changes (user_id, from_role, to_role, operator)
+		SELECT id, $2, $3, $4 FROM changed`,
+		id, from, to, operator)
+	if err != nil {
+		return fmt.Errorf("change role: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
 }

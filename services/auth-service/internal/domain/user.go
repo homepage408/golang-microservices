@@ -2,9 +2,12 @@
 package domain
 
 import (
+	_ "embed"
 	"errors"
 	"net/mail"
+	"regexp"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -50,6 +53,18 @@ type Problem struct{ Field, Rule string }
 // NormalizeEmail returns the form in which emails are stored and compared.
 func NormalizeEmail(email string) string { return strings.ToLower(strings.TrimSpace(email)) }
 
+// newEmail leaves out characters that are legal but have a meaning in a shell,
+// such as a backtick, because operators paste emails into commands.
+var newEmail = regexp.MustCompile(`^[a-z0-9._%+'-]+@[a-z0-9.-]+$`)
+
+// CheckNewEmail applies the rules for registering a normalized email.
+func CheckNewEmail(email string) []Problem {
+	if !newEmail.MatchString(email) {
+		return []Problem{{"email", "email"}}
+	}
+	return CheckEmail(email)
+}
+
 // CheckEmail expects a normalized email. Only ASCII is accepted, because
 // look-alike characters would allow confusing addresses.
 func CheckEmail(email string) []Problem {
@@ -74,10 +89,29 @@ func CheckFullName(name string) []Problem {
 	return nil
 }
 
+// The passwords of at least 12 characters from two lists of leaked passwords, in
+// lower case: the 100,000 of the NCSC, and the 10,000 most used in "10 million
+// passwords" by Mark Burnett. Both come from github.com/danielmiessler/SecLists
+// (MIT license).
+//
+//go:embed common_passwords.txt
+var commonPasswordList string
+
+var commonPasswords = sync.OnceValue(func() map[string]struct{} {
+	set := make(map[string]struct{})
+	for password := range strings.FieldsSeq(commonPasswordList) {
+		set[password] = struct{}{}
+	}
+	return set
+})
+
 // CheckNewPassword applies the rules for choosing a password.
 func CheckNewPassword(password string) []Problem {
 	if utf8.RuneCountInString(password) < minPassword {
 		return []Problem{{"password", "min"}}
+	}
+	if _, common := commonPasswords()[strings.ToLower(password)]; common {
+		return []Problem{{"password", "common"}}
 	}
 	return CheckPassword(password)
 }

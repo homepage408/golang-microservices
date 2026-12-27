@@ -5,7 +5,7 @@
 | Method & path | Auth | Rate limit awal | Sukses |
 | :--- | :--- | :--- | :--- |
 | `POST /api/v1/auth/register` | Publik | 5/jam per IP | `201` |
-| `POST /api/v1/auth/login` | Publik | 10/menit per IP, 5/menit per email | `200` + cookie |
+| `POST /api/v1/auth/login` | Publik | 10/menit per IP, 5/menit per email dari satu IP, 30/menit per email dari semua IP | `200` + cookie |
 | `POST /api/v1/auth/refresh` | Cookie | 30/menit per IP | `200` + cookie baru |
 | `POST /api/v1/auth/logout` | Cookie | 30/menit per IP | `204` + cookie dihapus |
 | `GET /api/v1/users/me` | Bearer JWT | 120/menit per user | `200` |

@@ -9,11 +9,13 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -108,8 +110,14 @@ func start(t *testing.T) *platform {
 		}
 		resp, err := http.DefaultClient.Do(req)
 		if err == nil {
+			// The status is already 200 when only one service is up.
+			var ready struct {
+				Data struct{ Services map[string]string }
+			}
+			err = json.NewDecoder(resp.Body).Decode(&ready)
 			_ = resp.Body.Close()
-			if resp.StatusCode == http.StatusOK {
+			up := ready.Data.Services
+			if err == nil && len(up) == 2 && !slices.Contains(slices.Collect(maps.Values(up)), "down") {
 				return p
 			}
 		}
@@ -316,10 +324,21 @@ func TestAuth(t *testing.T) {
 	t.Run("organizer role", func(t *testing.T) {
 		b := p.browser(t, "198.51.100.4")
 		b.signUp(t, "eo@example.com")
-		admin := exec.CommandContext(t.Context(), filepath.Join(p.bin, "admin"), "grant-organizer", "eo@example.com") //nolint:gosec // built above
-		admin.Env = p.authEnv
-		out, err := admin.CombinedOutput()
-		if err != nil || !strings.Contains(string(out), "role changed") {
+		userID, _ := b.expect(t, "GET", "/users/me", "", 200, "").Data["user_id"].(string)
+		grant := func(answer string) (string, error) {
+			admin := exec.CommandContext(t.Context(), filepath.Join(p.bin, "admin"), "grant-organizer", "EO@example.com") //nolint:gosec // built above
+			admin.Env = append([]string{"USER=somebody-else"}, p.authEnv...)
+			admin.Stdin = strings.NewReader(answer)
+			out, err := admin.CombinedOutput()
+			return string(out), err
+		}
+		for _, answer := range []string{"", "no\n"} {
+			if out, err := grant(answer); err == nil || userID == "" || !strings.Contains(out, userID) || !strings.Contains(out, "nothing was changed") {
+				t.Fatalf("admin after %q: %v\n%s", answer, err, out)
+			}
+		}
+		// Only works when the attempts above really changed nothing.
+		if out, err := grant("yes\n"); err != nil || !strings.Contains(out, "role changed") || strings.Contains(out, "somebody-else") {
 			t.Fatalf("admin: %v\n%s", err, out)
 		}
 		b.expect(t, "POST", "/auth/refresh", "", 200, "")

@@ -104,7 +104,13 @@ func newFixture(t *testing.T, login func(context.Context, *authv1.LoginRequest) 
 
 func (f fixture) send(t *testing.T, method, path, body string, headers map[string]string) *httptest.ResponseRecorder {
 	t.Helper()
+	return f.sendFrom(t, "192.0.2.1", method, path, body, headers)
+}
+
+func (f fixture) sendFrom(t *testing.T, ip, method, path, body string, headers map[string]string) *httptest.ResponseRecorder {
+	t.Helper()
 	req := httptest.NewRequestWithContext(t.Context(), method, path, strings.NewReader(body))
+	req.RemoteAddr = ip + ":1234"
 	if body != "" {
 		req.Header.Set("Content-Type", "application/json")
 	}

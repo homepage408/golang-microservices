@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -234,6 +235,36 @@ func TestRateLimits(t *testing.T) {
 	}
 	if n := count(f, refreshPath, ""); n != 30 {
 		t.Errorf("%d refreshes, want 30", n)
+	}
+}
+
+func TestLoginLimitPerEmail(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, func(context.Context, *authv1.LoginRequest) (*authv1.LoginResponse, error) {
+		return nil, apperror.New(apperror.InvalidCredentials)
+	}, nil)
+	attempts := func(ip string) (allowed int) {
+		for range 8 {
+			if f.sendFrom(t, ip, http.MethodPost, loginPath, validBody, nil).Code != http.StatusTooManyRequests {
+				allowed++
+			}
+		}
+		return allowed
+	}
+	// One address must not lock out the owner of the email.
+	if n := attempts("198.51.100.1"); n != 5 {
+		t.Errorf("%d logins from the attacker, want 5", n)
+	}
+	if n := attempts("198.51.100.2"); n != 5 {
+		t.Errorf("%d logins from the owner, want 5", n)
+	}
+	// Many addresses together still reach a limit.
+	total := 10
+	for i := range 8 {
+		total += attempts("203.0.113." + strconv.Itoa(i+1))
+	}
+	if total != 30 {
+		t.Errorf("%d logins for one email, want 30", total)
 	}
 }
 
