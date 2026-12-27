@@ -10,6 +10,8 @@ export GOTOOLCHAIN := $(shell awk '$$1 == "toolchain" {print $$2}' go.mod)
 # Tool versions are pinned here only.
 GOLANGCI_LINT := go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
 GOVULNCHECK   := go run golang.org/x/vuln/cmd/govulncheck@v1.11.0
+# The Go plugins are pinned in buf.gen.yaml.
+BUF           := go run github.com/bufbuild/buf/cmd/buf@v1.76.0
 
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 COMMIT  ?= $(shell git rev-parse HEAD 2>/dev/null)
@@ -51,11 +53,33 @@ tidy: ## Tidy go.mod and go.sum
 tidy-check: ## Fail when go.mod or go.sum is not tidy
 	go mod tidy -diff
 
+# --- Protobuf -----------------------------------------------------------------
+
+.PHONY: proto
+proto: ## Lint the proto files and generate Go code into gen/
+	$(BUF) lint
+	$(BUF) generate
+
+.PHONY: proto-check
+proto-check: proto ## Fail when gen/ is outdated
+	@test -z "$$(git status --porcelain -- gen)" || { git status --short -- gen; echo 'gen/ is outdated, run "make proto" and commit the result' >&2; exit 1; }
+
+# Compares with BASE. Skipped while BASE has no proto files yet.
+BASE ?= origin/master
+.PHONY: proto-breaking
+proto-breaking: ## Fail when the proto files break clients built from BASE
+	@if [ -z "$$(git ls-tree $(BASE) -- proto)" ]; then echo "$(BASE) has no proto files, nothing to compare"; \
+	else $(BUF) breaking --against '.git#ref=$(BASE)'; fi
+
 # --- Local environment --------------------------------------------------------
 
 .PHONY: env
 env: ## Create .env with random local passwords
 	@scripts/gen-env.sh
+
+.PHONY: certs
+certs: ## Create local mTLS certificates, used with LOCAL_MTLS=true
+	@scripts/gen-certs.sh
 
 .PHONY: up
 up: env ## Start local dependencies and create Kafka topics
@@ -99,3 +123,8 @@ migrate-new: ## Create empty migration files, needs SERVICE and NAME
 run-auth run-user: run-%: ## Run a service on the host, for example run-auth
 	@mkdir -p bin && go build -ldflags "$(LDFLAGS)" -o bin/$*-service ./services/$*-service/cmd
 	@exec scripts/with-env.sh $* app bin/$*-service
+
+.PHONY: run-gateway
+run-gateway: ## Run the gateway on the host
+	@mkdir -p bin && go build -ldflags "$(LDFLAGS)" -o bin/gateway ./services/gateway/cmd
+	@exec scripts/with-env.sh gateway app bin/gateway
