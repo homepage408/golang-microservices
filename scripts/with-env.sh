@@ -4,7 +4,7 @@
 #   scripts/with-env.sh <service> <app|migrator> <command> [args...]
 #
 # .env holds the passwords of all services. Only the selected database
-# credentials reach the command.
+# credentials reach the command. The gateway has no database, its role is "app".
 set -euo pipefail
 
 service=${1:?service, for example auth}
@@ -12,7 +12,13 @@ role=${2:?app or migrator}
 shift 2
 
 case $service in
-auth | user | event | booking | payment | notification) ;;
+auth) port=50051 ;;
+user) port=50052 ;;
+event) port=50053 ;;
+booking) port=50054 ;;
+payment) port=50055 ;;
+notification) port=50056 ;;
+gateway) port= ;;
 *)
 	echo "unknown service: $service" >&2
 	exit 1
@@ -37,8 +43,20 @@ set -a
 . "$root/.env"
 set +a
 
-password_var="${service^^}_${suffix}"
-export DB_NAME="${service}_db" DB_USER="${service}_${role}" DB_PASSWORD="${!password_var:?}"
+if [[ $service == gateway ]]; then
+	unset "${!DB_@}"
+else
+	password_var="${service^^}_${suffix}"
+	export DB_NAME="${service}_db" DB_USER="${service}_${role}" DB_PASSWORD="${!password_var:?}"
+	export GRPC_ADDR="127.0.0.1:$port"
+fi
+
+if [[ ${LOCAL_MTLS:-false} == true ]]; then
+	name=$service
+	[[ $service == gateway ]] || name+=-service
+	certs=$root/secrets/certs
+	export TLS_CERT_FILE="$certs/$name.crt" TLS_KEY_FILE="$certs/$name.key" TLS_CA_FILE="$certs/ca.crt"
+fi
 
 while IFS= read -r var; do
 	unset "$var"
