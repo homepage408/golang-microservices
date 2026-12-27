@@ -1,6 +1,7 @@
 package config
 
 import (
+	"net/http"
 	"testing"
 
 	"github.com/homepage408/golang-microservices/pkg/config"
@@ -30,5 +31,50 @@ func TestValidateOrigin(t *testing.T) {
 		if err := validateOrigin(tt.origin, tt.env); (err == nil) != tt.valid {
 			t.Errorf("validateOrigin(%q, %s) = %v, want valid = %v", tt.origin, tt.env, err, tt.valid)
 		}
+	}
+}
+
+func TestCookieSettings(t *testing.T) {
+	t.Parallel()
+	const none = SameSite(http.SameSiteNoneMode)
+	for _, tt := range []struct {
+		env    config.Environment
+		cookie Cookie
+		ok     bool
+	}{
+		{"local", Cookie{Secure: false}, true},
+		{"local", Cookie{Secure: false, SameSite: none}, false},
+		{"staging", Cookie{Secure: false}, false},
+		{"production", Cookie{Secure: false}, false},
+		{"production", Cookie{Secure: true, SameSite: none}, true},
+	} {
+		if err := tt.cookie.validate(tt.env); (err == nil) != tt.ok {
+			t.Errorf("%s %+v: %v", tt.env, tt.cookie, err)
+		}
+	}
+	var s SameSite
+	if err := s.UnmarshalText([]byte("lax")); err == nil {
+		t.Error("an unknown SameSite value was accepted")
+	}
+}
+
+func TestPreviousJWTKey(t *testing.T) {
+	t.Parallel()
+	for name, tt := range map[string]struct {
+		jwt JWT
+		ok  bool
+	}{
+		"one key":     {JWT{KeyID: "a", PublicKey: "x"}, true},
+		"two keys":    {JWT{KeyID: "b", PublicKey: "y", PreviousKeyID: "a", PreviousPublicKey: "x"}, true},
+		"missing key": {JWT{KeyID: "b", PublicKey: "y", PreviousKeyID: "a"}, false},
+		"missing ID":  {JWT{KeyID: "b", PublicKey: "y", PreviousPublicKey: "x"}, false},
+		"same ID":     {JWT{KeyID: "a", PublicKey: "y", PreviousKeyID: "a", PreviousPublicKey: "x"}, false},
+	} {
+		if err := tt.jwt.validate(); (err == nil) != tt.ok {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if keys := (JWT{KeyID: "b", PreviousKeyID: "a"}).Keys(); len(keys) != 2 {
+		t.Errorf("keys = %v", keys)
 	}
 }

@@ -10,18 +10,24 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	authv1 "github.com/homepage408/golang-microservices/gen/auth/v1"
 	"github.com/homepage408/golang-microservices/pkg/apperror"
 	"github.com/homepage408/golang-microservices/pkg/grpcx"
+	"github.com/homepage408/golang-microservices/pkg/jwtx"
 	"github.com/homepage408/golang-microservices/pkg/logger"
 	"github.com/homepage408/golang-microservices/pkg/requestid"
+	"github.com/homepage408/golang-microservices/pkg/testkit"
+	"github.com/homepage408/golang-microservices/services/gateway/internal/ratelimit"
 )
 
 const (
@@ -54,23 +60,46 @@ func (f fakeConn) Invoke(_ context.Context, _ string, _, reply any, _ ...grpc.Ca
 }
 
 type fixture struct {
-	router    *gin.Engine
-	logs      *bytes.Buffer
-	readiness *Readiness
+	router     *gin.Engine
+	logs       *bytes.Buffer
+	readiness  *Readiness
+	user       *fakeUser
+	signer     *jwtx.Signer
+	privateKey string
+}
+
+func (f fakeAuth) Register(context.Context, *authv1.RegisterRequest, ...grpc.CallOption) (*authv1.RegisterResponse, error) {
+	return &authv1.RegisterResponse{UserId: userID, Email: "budi@example.com", FullName: "Budi"}, nil
 }
 
 func newFixture(t *testing.T, login func(context.Context, *authv1.LoginRequest) (*authv1.LoginResponse, error), services map[string]grpc.ClientConnInterface) fixture {
 	t.Helper()
 	logs := &bytes.Buffer{}
 	readiness := NewReadiness(services)
+	private, public := testkit.NewJWTKey(t)
+	signer, err := jwtx.NewSigner(private, "k1", "iss", "aud", time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	verifier, err := jwtx.NewVerifier(map[string]string{"k1": public}, "iss", "aud")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Nothing listens there, so the limits are kept in memory.
+	noRedis := redis.NewClient(&redis.Options{Addr: "127.0.0.1:1", MaxRetries: -1})
+	t.Cleanup(func() { _ = noRedis.Close() })
+	user := &fakeUser{}
+	log := logger.New(logs, slog.LevelDebug, "gateway", "local")
 	router, err := NewRouter(Options{
-		Log: logger.New(logs, slog.LevelDebug, "gateway", "local"), AllowedOrigins: []string{origin},
-		Auth: fakeAuth{login: login}, Readiness: readiness,
+		Log: log, AllowedOrigins: []string{origin},
+		Auth: fakeAuth{login: login}, User: user, Readiness: readiness,
+		Verifier: verifier, Limiter: ratelimit.New(noRedis, log),
+		Cookies: CookieOptions{Secure: true, SameSite: http.SameSiteLaxMode},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return fixture{router, logs, readiness}
+	return fixture{router, logs, readiness, user, signer, private}
 }
 
 func (f fixture) send(t *testing.T, method, path, body string, headers map[string]string) *httptest.ResponseRecorder {
@@ -110,6 +139,7 @@ func TestLoginForwardsTheRequest(t *testing.T) {
 		gotCtx, gotReq = ctx, req
 		return &authv1.LoginResponse{Tokens: &authv1.TokenPair{
 			AccessToken: "access", AccessExpiresInSeconds: 900, RefreshToken: "refresh-secret",
+			RefreshExpiresAt: timestamppb.New(time.Now().Add(7 * 24 * time.Hour)),
 		}}, nil
 	}, nil)
 
@@ -125,6 +155,7 @@ func TestLoginForwardsTheRequest(t *testing.T) {
 	if want := `{"data":{"access_token":"access","token_type":"Bearer","expires_in":900}}`; w.Body.String() != want {
 		t.Errorf("body = %s, want %s", w.Body, want)
 	}
+	requireCookie(t, cookieOf(t, w), "refresh-secret", 7*24*3600)
 	if w.Header().Get("Cache-Control") != "no-store" {
 		t.Error("tokens may be cached")
 	}
