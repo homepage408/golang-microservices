@@ -50,6 +50,10 @@ func (b Base) Validate() error {
 	return nil
 }
 
+// DrainTimeout is the part of the shutdown reserved for running requests. The
+// rest is left for closing connections.
+func (b Base) DrainTimeout() time.Duration { return b.ShutdownTimeout * 3 / 4 }
+
 // Validator is implemented by configurations with rules that go beyond single
 // variables.
 type Validator interface {
