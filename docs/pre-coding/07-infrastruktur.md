@@ -143,7 +143,9 @@ Usecase hanya mengenal interface `EventPublisher`, jadi Kafka bisa diganti tanpa
 | `DB_*`, `REDIS_*`, `KAFKA_*` | Sama seperti di atas |
 | `PROFILE_CACHE_TTL` | Default `5m` |
 
-**mTLS semua service, wajib di luar lokal:** `TLS_CERT_FILE`, `TLS_KEY_FILE` 🔒, `TLS_CA_FILE`
+**mTLS semua service, wajib di luar lokal:** `TLS_CERT_FILE`, `TLS_KEY_FILE` 🔒, `TLS_CA_FILE`. Nama service ditulis di SAN sertifikat, misalnya `auth-service`.
+
+Di lokal, jalankan `make certs` lalu isi `LOCAL_MTLS=true` di `.env` untuk mencobanya.
 
 ## 6. Perintah Makefile
 
@@ -153,7 +155,9 @@ Usecase hanya mengenal interface `EventPublisher`, jadi Kafka bisa diganti tanpa
 | `make up` / `make down` | Menyalakan (termasuk membuat topik) atau mematikan dependensi lokal |
 | `make reset` | Menghapus data lokal, dengan konfirmasi |
 | `make keys` | Membuat kunci JWT lokal |
+| `make certs` | Membuat sertifikat mTLS lokal di `secrets/certs` |
 | `make proto` | Lint dan generate kode proto |
+| `make proto-breaking` | Memeriksa perubahan proto yang merusak terhadap `master` |
 | `make migrate-up` / `make migrate-down` | Migrasi; `down` hanya mundur satu langkah |
 | `make run-<service>` | Menjalankan satu service, misalnya `make run-booking` |
 | `make run-all` | Menjalankan semua service dan fakepay |

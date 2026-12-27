@@ -70,6 +70,7 @@ Satu Go module untuk seluruh repo: `github.com/homepage408/golang-microservices`
 │   ├── outbox/                 # penulisan dan relay outbox
 │   ├── postgres/               # connection pool
 │   ├── redisx/                 # client Redis
+│   ├── requestid/              # ID penelusuran request
 │   └── testkit/                # container untuk test integrasi
 ├── services/
 │   ├── gateway/

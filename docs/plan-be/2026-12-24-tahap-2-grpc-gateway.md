@@ -1,7 +1,7 @@
 # Tahap 2: Protobuf dan Komunikasi
 
 - **Tanggal**: 2026-12-24
-- **Status**: Draft
+- **Status**: Completed (CI belum terbukti)
 - **Prasyarat**: Tahap 1
 - **Semua tahap**: [README](README.md)
 
@@ -29,17 +29,17 @@ Rancangan: [05 — Kontrak API](../pre-coding/05-api-contract.md), [06 — Secur
 
 ## 3. Langkah
 
-- [ ] **1. Proto.** `make proto` menjalankan lint lalu generate. CI gagal jika `gen/` berbeda dari hasil generate.
-- [ ] **2. Error.** Satu tabel pemetaan kode domain ↔ gRPC ↔ HTTP. Kode dikirim lewat `ErrorInfo.reason`. Error yang tidak dikenal selalu menjadi `INTERNAL`.
-- [ ] **3. Interceptor.** Urutan: recovery → request ID → logging → identitas pemanggil. Buat versi unary saja, karena tidak ada RPC streaming.
-- [ ] **4. mTLS dan allowlist.** Pemanggil dikenali dari SAN sertifikat. RPC yang tidak ada di allowlist ditolak. Mode tanpa TLS hanya diterima saat `ENV=local`.
-- [ ] **5. Client gRPC.** Timeout per RPC dari tabel di dokumen kontrak. Retry hanya untuk RPC yang terdaftar sebagai operasi baca.
-- [ ] **6. Kerangka gateway.** Timeout HTTP, batas body 1 MiB, `SetTrustedProxies`, format error, `404`/`405` dalam format yang sama.
-- [ ] **7. Health check.** gRPC Health di setiap service, `/healthz` dan `/readyz` di gateway.
+- [x] **1. Proto.** `make proto` menjalankan lint lalu generate. CI gagal jika `gen/` berbeda dari hasil generate.
+- [x] **2. Error.** Satu tabel pemetaan kode domain ↔ gRPC ↔ HTTP. Kode dikirim lewat `ErrorInfo.reason`. Error yang tidak dikenal selalu menjadi `INTERNAL`.
+- [x] **3. Interceptor.** Urutan: recovery → request ID → logging → identitas pemanggil. Buat versi unary saja, karena tidak ada RPC streaming.
+- [x] **4. mTLS dan allowlist.** Pemanggil dikenali dari SAN sertifikat. RPC yang tidak ada di allowlist ditolak. Mode tanpa TLS hanya diterima saat `ENV=local`.
+- [x] **5. Client gRPC.** Timeout per RPC dari tabel di dokumen kontrak. Retry hanya untuk RPC yang terdaftar sebagai operasi baca.
+- [x] **6. Kerangka gateway.** Timeout HTTP, batas body 1 MiB, `SetTrustedProxies`, format error, `404`/`405` dalam format yang sama.
+- [x] **7. Health check.** gRPC Health di setiap service, `/healthz` dan `/readyz` di gateway.
 
 ## 4. Urutan middleware gateway
 
-Recovery → request ID → logging → batas body → CORS → rate limit → auth → handler. Rate limit dan auth baru diisi di Tahap 3.
+Request ID → logging → recovery → batas body → CORS → rate limit → auth → handler. Rate limit dan auth baru diisi di Tahap 3.
 
 ## Kasus uji
 
@@ -56,9 +56,21 @@ Recovery → request ID → logging → batas body → CORS → rate limit → a
 
 ## Selesai jika
 
-- [ ] `POST /api/v1/auth/login` sampai ke auth-service dan kembali sebagai error dalam format standar
-- [ ] Mematikan satu service membuat endpoint-nya `503`, sedangkan `/readyz` gateway tetap `200`
+- [x] `POST /api/v1/auth/login` sampai ke auth-service dan kembali sebagai error dalam format standar
+- [x] Mematikan satu service membuat endpoint-nya `503`, sedangkan `/readyz` gateway tetap `200`
 
 ## Risiko
 
 - **Retry bawaan gRPC** bisa mengirim ulang tanpa disadari. Konfigurasi service harus eksplisit, dan test `Refresh` di atas menjaganya.
+
+## Penyimpangan
+
+| Rencana | Yang dibuat | Alasan |
+| :--- | :--- | :--- |
+| Recovery paling luar | Request ID → logging → recovery | Request yang panic tetap tercatat dengan `request_id` |
+| `pkg/grpcx/interceptor/` | Satu paket `pkg/grpcx` | Interceptor, server, dan client berbagi tipe yang sama |
+| `deploy/certs/` | `scripts/gen-certs.sh` | Sama dengan script lokal lainnya |
+| Semua route auth | Hanya `POST /auth/login` | Route lain butuh cookie dan JWT dari Tahap 3; route login pun belum memasang cookie |
+| Test header palsu dan allowlist di `test/integration` | Di paket masing-masing, lewat koneksi sungguhan | Tidak butuh Docker, jadi ikut `make test` |
+
+`buf breaking` baru membandingkan sesuatu setelah proto ada di `master`.

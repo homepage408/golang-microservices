@@ -10,7 +10,9 @@ JSON lewat `slog`. Field wajib: `time`, `level`, `msg`, `service`, `env`, `reque
 
 ## 2. Interceptor gRPC
 
-Urutan di server: recovery → request ID → logging dan latensi → identitas pemanggil → validasi.
+Urutan di server: request ID → logging dan latensi → recovery → identitas pemanggil. Recovery ada di dalam logging supaya request yang panic tetap punya baris log lengkap dengan `request_id`. Middleware gateway mengikuti urutan yang sama.
+
+Detail error hanya ditulis di log service yang mengalaminya; pemanggil hanya menerima kode dan pesan umum.
 
 ## 3. Health check
 

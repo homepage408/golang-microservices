@@ -90,6 +90,7 @@ Set-Cookie: refresh_token=<acak>; Path=/api/v1/auth; HttpOnly; Secure; SameSite=
 | 403 | `FORBIDDEN` | `PERMISSION_DENIED` | Role tidak sesuai |
 | 403 | `ORIGIN_NOT_ALLOWED` | Tidak ada (di gateway) | Origin tidak ada di allowlist |
 | 404 | `NOT_FOUND` | `NOT_FOUND` | Data tidak ada, **atau milik user lain** |
+| 405 | `METHOD_NOT_ALLOWED` | Tidak ada (di gateway) | Path ada, tetapi method-nya salah |
 | 409 | `EMAIL_ALREADY_REGISTERED` | `ALREADY_EXISTS` | Email sudah dipakai |
 | 409 | `EVENT_NOT_EDITABLE` | `FAILED_PRECONDITION` | Event sudah dipublikasikan |
 | 409 | `EVENT_NOT_PUBLISHABLE` | `FAILED_PRECONDITION` | Belum ada jenis tiket, atau jadwal sudah lewat |
@@ -580,7 +581,7 @@ notification-service tidak punya API; ia hanya membaca Kafka.
 | `CreatePayment` | 10 detik | Tidak, karena memanggil provider pembayaran |
 | `HandleWebhook` | 5 detik | Tidak; provider yang mengirim ulang |
 | RPC tulis `EventService` | 3 detik | Tidak |
-| Semua RPC baca | 2 detik | Maksimal 2 kali, hanya untuk `UNAVAILABLE` |
+| Semua RPC baca | 2 detik untuk semua percobaan | Maksimal 2 percobaan ulang, hanya untuk `UNAVAILABLE` |
 
 ### 2.3 Perubahan kontrak
 

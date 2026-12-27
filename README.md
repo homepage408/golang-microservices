@@ -2,7 +2,7 @@
 
 Platform pemesanan tiket event berbasis microservices, dibangun dengan Go, Gin, gRPC, PostgreSQL, Redis, dan Kafka.
 
-> **Status:** Tahap 1, fondasi. `auth-service` dan `user-service` baru bisa terhubung ke dependensinya; belum ada API.
+> **Status:** Tahap 2, komunikasi. Gateway sudah meneruskan request ke `auth-service` lewat gRPC, tetapi login masih membalas `INTERNAL` karena logikanya baru dibuat di Tahap 3.
 
 ## Prasyarat
 
@@ -19,6 +19,7 @@ make up          # membuat .env, menyalakan PostgreSQL, Redis, Kafka, dan Mailpi
 make migrate-up  # membuat tabel
 make run-auth    # di terminal terpisah
 make run-user    # di terminal terpisah
+make run-gateway # di terminal terpisah, http://127.0.0.1:18080
 ```
 
 Hentikan service dengan `Ctrl+C` dan dependensi dengan `make down`. Email lokal bisa dilihat di http://localhost:18025. Jika ada port yang bentrok, ubah di `.env`.
@@ -42,6 +43,8 @@ Secara bawaan keduanya berjalan di container. Untuk memakai server yang sudah ad
 | `make migrate-new SERVICE=auth NAME=...` | Membuat berkas migrasi kosong |
 | `make migrate-down SERVICE=auth` | Membatalkan migrasi terakhir |
 | `make reset` | Menghapus semua data lokal project ini |
+| `make proto` | Membuat ulang kode Go di `gen/` setelah file proto diubah |
+| `make certs` | Membuat sertifikat untuk mencoba mTLS di lokal |
 | `make lint` | Memeriksa format, kualitas kode, dan aturan dependensi |
 | `make fmt` | Merapikan format kode |
 | `make vuln` | Memeriksa kerentanan dependensi |
