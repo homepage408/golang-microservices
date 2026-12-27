@@ -1,0 +1,25 @@
+syntax = "proto3";
+
+package events.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/homepage408/golang-microservices/gen/events/v1;eventsv1";
+
+message EventPublished {
+  message TicketType {
+    string ticket_type_id = 1;
+    string name = 2;
+    int64 price_amount = 3;
+    string currency = 4;
+    int32 quota = 5;
+    google.protobuf.Timestamp sales_start_at = 6;
+    google.protobuf.Timestamp sales_end_at = 7;
+  }
+  string event_id = 1;
+  google.protobuf.Timestamp occurred_at = 2;
+  // ID of the concert, not of this message, which is event_id.
+  string subject_event_id = 3;
+  string title = 4;
+  repeated TicketType ticket_types = 5;
+}

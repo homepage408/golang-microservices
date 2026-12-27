@@ -1,0 +1,3 @@
+DROP TABLE IF EXISTS outbox_events;
+DROP TABLE IF EXISTS ticket_types;
+DROP TABLE IF EXISTS events;
