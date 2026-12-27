@@ -2,9 +2,11 @@ package grpcx
 
 import (
 	"context"
+	"log/slog"
 
 	"google.golang.org/grpc/metadata"
 
+	"github.com/homepage408/golang-microservices/pkg/logger"
 	"github.com/homepage408/golang-microservices/pkg/requestid"
 )
 
@@ -59,11 +61,15 @@ func outgoing(ctx context.Context) context.Context {
 // incoming moves the metadata of a call into the context.
 func incoming(ctx context.Context) context.Context {
 	ctx = requestid.NewContext(ctx, requestid.Ensure(single(ctx, requestIDKey)))
-	return WithIdentity(ctx, Identity{
+	id := Identity{
 		UserID:   single(ctx, userIDKey),
 		Role:     single(ctx, userRoleKey),
 		ClientIP: single(ctx, clientIPKey),
-	})
+	}
+	if id.ClientIP != "" {
+		ctx = logger.With(ctx, slog.String("ip", id.ClientIP))
+	}
+	return WithIdentity(ctx, id)
 }
 
 // single ignores keys with several values, because it is unclear which of them

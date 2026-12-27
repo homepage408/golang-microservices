@@ -58,6 +58,24 @@ if [[ ${LOCAL_MTLS:-false} == true ]]; then
 	export TLS_CERT_FILE="$certs/$name.crt" TLS_KEY_FILE="$certs/$name.key" TLS_CA_FILE="$certs/ca.crt"
 fi
 
+# Only auth-service gets the private key.
+jwt=$root/secrets/jwt
+if [[ $role == app && ($service == auth || $service == gateway) ]]; then
+	if [[ ! -f $jwt/private.pem ]]; then
+		echo 'JWT keys not found, run "make keys" first' >&2
+		exit 1
+	fi
+	JWT_KEY_ID=$(<"$jwt/key-id")
+	export JWT_KEY_ID
+	if [[ $service == auth ]]; then
+		JWT_PRIVATE_KEY_BASE64=$(base64 -w0 "$jwt/private.pem")
+		export JWT_PRIVATE_KEY_BASE64
+	else
+		JWT_PUBLIC_KEY_BASE64=$(base64 -w0 "$jwt/public.pem")
+		export JWT_PUBLIC_KEY_BASE64
+	fi
+fi
+
 while IFS= read -r var; do
 	unset "$var"
 done < <(compgen -e | grep -E '^(POSTGRES_PASSWORD|[A-Z]+_DB(_MIGRATOR)?_PASSWORD)$')

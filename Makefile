@@ -30,8 +30,10 @@ test: ## Run unit tests with the race detector
 	go test -race ./...
 
 .PHONY: test-integration
-test-integration: ## Run integration tests, needs Docker
-	go test -race -tags integration ./test/integration/...
+# Without -count=1, Go would reuse old E2E results: it does not see that the test
+# builds the services.
+test-integration: ## Run integration and E2E tests, needs Docker
+	go test -race -count=1 -tags integration ./test/... ./services/...
 
 .PHONY: lint
 lint: ## Check formatting, code quality and dependency rules
@@ -76,6 +78,10 @@ proto-breaking: ## Fail when the proto files break clients built from BASE
 .PHONY: env
 env: ## Create .env with random local passwords
 	@scripts/gen-env.sh
+
+.PHONY: keys
+keys: ## Create the local key pair for access tokens
+	@scripts/gen-keys.sh
 
 .PHONY: certs
 certs: ## Create local mTLS certificates, used with LOCAL_MTLS=true
@@ -128,3 +134,8 @@ run-auth run-user: run-%: ## Run a service on the host, for example run-auth
 run-gateway: ## Run the gateway on the host
 	@mkdir -p bin && go build -ldflags "$(LDFLAGS)" -o bin/gateway ./services/gateway/cmd
 	@exec scripts/with-env.sh gateway app bin/gateway
+
+.PHONY: grant-organizer revoke-organizer
+grant-organizer revoke-organizer: ## Change the role of the user with EMAIL
+	@test -n "$(EMAIL)" || { echo "EMAIL is required, for example EMAIL=budi@example.com" >&2; exit 1; }
+	@scripts/with-env.sh auth app go run ./services/auth-service/cmd/admin $@ "$(EMAIL)"
