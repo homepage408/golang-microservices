@@ -8,11 +8,15 @@ import (
 
 	authv1 "github.com/homepage408/golang-microservices/gen/auth/v1"
 	"github.com/homepage408/golang-microservices/pkg/grpcx"
+	"github.com/homepage408/golang-microservices/pkg/jwtx"
 	"github.com/homepage408/golang-microservices/pkg/kafkax"
 	"github.com/homepage408/golang-microservices/pkg/lifecycle"
 	"github.com/homepage408/golang-microservices/pkg/postgres"
 	"github.com/homepage408/golang-microservices/services/auth-service/internal/config"
 	grpcdelivery "github.com/homepage408/golang-microservices/services/auth-service/internal/delivery/grpc"
+	"github.com/homepage408/golang-microservices/services/auth-service/internal/infrastructure/password"
+	"github.com/homepage408/golang-microservices/services/auth-service/internal/repository"
+	"github.com/homepage408/golang-microservices/services/auth-service/internal/usecase"
 )
 
 const optionalCheckTimeout = 3 * time.Second
@@ -39,6 +43,19 @@ func Build(ctx context.Context, cfg config.Config, log *slog.Logger, m *lifecycl
 		log.Warn("kafka is not reachable yet", "error", err)
 	}
 
+	signer, err := jwtx.NewSigner(cfg.JWT.PrivateKey.Reveal(), cfg.JWT.KeyID, cfg.JWT.Issuer, cfg.JWT.Audience, cfg.JWT.TTL)
+	if err != nil {
+		return err
+	}
+	auth := usecase.New(
+		repository.NewUsers(db),
+		repository.NewSessions(db),
+		password.New(password.DefaultParams, cfg.Argon2MaxConcurrency),
+		signer,
+		usecase.Settings{TokenTTL: cfg.RefreshTTL, FamilyTTL: cfg.FamilyTTL},
+		log,
+	)
+
 	server, err := grpcx.NewServer(grpcx.ServerOptions{
 		Addr: cfg.GRPCAddr, TLS: cfg.TLS, Log: log,
 		Allowed:      grpcdelivery.AllowedCallers,
@@ -48,7 +65,7 @@ func Build(ctx context.Context, cfg config.Config, log *slog.Logger, m *lifecycl
 	if err != nil {
 		return err
 	}
-	authv1.RegisterAuthServiceServer(server.Registrar(), &grpcdelivery.Server{})
+	authv1.RegisterAuthServiceServer(server.Registrar(), grpcdelivery.NewServer(auth))
 	m.Go("grpc server", server.Run)
 	return nil
 }

@@ -37,6 +37,8 @@ linters:
           list-mode: lax
           files:
             - "**/internal/usecase/**"
+            # Integration tests use the real database.
+            - "!$test"
           deny:
             - pkg: github.com/gin-gonic/gin
               desc: use cases must not depend on the HTTP framework
