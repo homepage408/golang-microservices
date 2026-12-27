@@ -119,7 +119,7 @@ DROP TABLE IF EXISTS users;
 
 Alasan desain:
 
-- **`uuidv7()`** bawaan PostgreSQL 18. ID terurut waktu, jadi index lebih rapi daripada UUID acak dan tidak butuh ekstensi.
+- **`uuidv7()`** bawaan PostgreSQL 18; di server lokal yang lebih lama, `deploy/postgres/init.sh` membuat fungsi penggantinya. ID terurut waktu, jadi index lebih rapi daripada UUID acak dan tidak butuh ekstensi.
 - **`replaced_by` tanpa foreign key**, karena hanya jejak audit. Dengan begitu pembersihan token lama tidak terhambat urutan hapus.
 - **`family_expires_at`** membatasi umur sesi total. Tanpa kolom ini, sesi yang terus di-refresh tidak akan pernah berakhir.
 - **Kolom tambahan dari PRD v1.0:** `revoked_at`, `revoked_reason`, `family_expires_at`.

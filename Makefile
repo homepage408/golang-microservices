@@ -59,8 +59,12 @@ env: ## Create .env with random local passwords
 
 .PHONY: up
 up: env ## Start local dependencies and create Kafka topics
-	docker compose up -d --wait postgres redis kafka mailpit
+	docker compose up -d --wait
 	@set -a && . ./.env && set +a && go run ./tools/topics
+
+.PHONY: db-setup
+db-setup: env ## Create the databases and roles on an existing PostgreSQL server
+	@scripts/setup-db.sh
 
 .PHONY: down
 down: ## Stop local dependencies, keep their data

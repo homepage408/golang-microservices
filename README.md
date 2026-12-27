@@ -23,6 +23,14 @@ make run-user    # di terminal terpisah
 
 Hentikan service dengan `Ctrl+C` dan dependensi dengan `make down`. Email lokal bisa dilihat di http://localhost:18025. Jika ada port yang bentrok, ubah di `.env`.
 
+### Memakai PostgreSQL dan Redis yang sudah ada
+
+Secara bawaan keduanya berjalan di container. Untuk memakai server yang sudah ada di komputer Anda (PostgreSQL 16 ke atas, dan `psql` terpasang):
+
+1. Jalankan `make env`, lalu di `.env` kosongkan `COMPOSE_PROFILES` dan isi `DB_HOST`, `DB_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `REDIS_ADDR`, `REDIS_PASSWORD`, serta `REDIS_DB` yang belum dipakai.
+2. Jalankan `make db-setup` sekali. Perintah ini hanya membuat database dan role milik project ini.
+3. Lanjutkan dengan `make up` dan `make migrate-up`.
+
 ## Perintah
 
 | Perintah | Fungsi |

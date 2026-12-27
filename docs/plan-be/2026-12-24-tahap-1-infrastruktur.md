@@ -70,4 +70,5 @@ Rancangan: [07 — Infrastruktur](../pre-coding/07-infrastruktur.md), [04 — Da
 | `deploy/kafka/topics.sh` dan `kafka-init` | `tools/topics` (Go) | Script menyalakan JVM per topik dan butuh lebih dari satu menit; versi Go selesai dalam hitungan detik |
 | CLI `golang-migrate` dengan build tag | `tools/migrate`, memakai library-nya | Password tidak muncul di argumen proses, dan memakai config yang sama dengan service |
 | Port bawaan | Port 15432, 16379, 19092 | Port bawaan sering sudah dipakai project lain |
+| PostgreSQL dan Redis selalu di container | Bisa memakai server yang sudah ada | Menghemat RAM di komputer yang sudah menjalankan keduanya |
 | Container Redis dan Kafka di `testkit` | Baru PostgreSQL | Belum ada test yang memakainya; ditambahkan di Tahap 3 dan 4 |

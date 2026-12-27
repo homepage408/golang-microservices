@@ -19,6 +19,7 @@ type Config struct {
 	Addr         string        `env:"REDIS_ADDR,required,notEmpty"`
 	Password     config.Secret `env:"REDIS_PASSWORD,required,notEmpty"`
 	TLS          bool          `env:"REDIS_TLS" envDefault:"true"`
+	DB           int           `env:"REDIS_DB" envDefault:"0"`
 	PoolSize     int           `env:"REDIS_POOL_SIZE" envDefault:"10"`
 	MinIdleConns int           `env:"REDIS_MIN_IDLE_CONNS" envDefault:"3"`
 }
@@ -28,6 +29,9 @@ func (c Config) Validate(env config.Environment) error {
 	var errs []error
 	if !env.IsLocal() && !c.TLS {
 		errs = append(errs, fmt.Errorf("REDIS_TLS must be true when ENV=%s", env))
+	}
+	if c.DB < 0 {
+		errs = append(errs, errors.New("REDIS_DB must not be negative"))
 	}
 	if c.PoolSize < 1 || c.MinIdleConns < 0 || c.MinIdleConns > c.PoolSize {
 		errs = append(errs, errors.New("REDIS_MIN_IDLE_CONNS must be between 0 and REDIS_POOL_SIZE"))
@@ -52,6 +56,7 @@ func New(c Config) *redis.Client {
 	opts := &redis.Options{
 		Addr:         c.Addr,
 		Password:     c.Password.Reveal(),
+		DB:           c.DB,
 		PoolSize:     c.PoolSize,
 		MinIdleConns: c.MinIdleConns,
 		DialTimeout:  5 * time.Second,

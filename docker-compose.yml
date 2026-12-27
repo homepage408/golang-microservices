@@ -1,9 +1,13 @@
 # Local dependencies only. Go services run on the host with "make run-<service>".
 # Every port is bound to 127.0.0.1 and can be changed in .env.
+#
+# PostgreSQL and Redis only start with COMPOSE_PROFILES=bundled in .env. Leave
+# it empty to use servers that already run on this machine.
 name: golang-microservices
 
 services:
   postgres:
+    profiles: [bundled]
     image: postgres:18.7-alpine
     command: ["postgres", "-c", "max_connections=300"]
     environment:
@@ -34,6 +38,7 @@ services:
       retries: 20
 
   redis:
+    profiles: [bundled]
     image: redis:8.12.2-alpine
     command:
       - sh

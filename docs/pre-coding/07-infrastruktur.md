@@ -13,6 +13,7 @@
 
 - Semua port diikat ke `127.0.0.1`, bukan `0.0.0.0`.
 - Port host sengaja tidak memakai nomor bawaan, supaya tidak bentrok dengan project lain: PostgreSQL 15432, Redis 16379, Kafka 19092, Mailpit 18025 dan 11025. Semuanya bisa diganti di `.env`.
+- PostgreSQL dan Redis hanya dinyalakan jika `COMPOSE_PROFILES=bundled`. Tanpa itu, service memakai server yang sudah ada, dan `make db-setup` membuat database serta role project ini di sana. Jika limit koneksinya 100, pakai `DB_MAX_CONNS=5`.
 - Topik dibuat oleh `tools/topics`, yang aman dijalankan berulang.
 - `make env` membuat `.env` dengan password acak. `scripts/with-env.sh` meneruskan hanya kredensial database milik service yang dijalankan.
 - Volume PostgreSQL 18 dipasang di `/var/lib/postgresql`, bukan `/var/lib/postgresql/data` seperti versi 17 ke bawah.

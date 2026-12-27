@@ -18,6 +18,7 @@ func TestValidate(t *testing.T) {
 		{"TLS in production", config.Production, Config{TLS: true, PoolSize: 10}, true},
 		{"plain in production", config.Production, Config{PoolSize: 10}, false},
 		{"no pool", config.Local, Config{}, false},
+		{"negative database", config.Local, Config{PoolSize: 10, DB: -1}, false},
 		{"idle above pool size", config.Local, Config{PoolSize: 1, MinIdleConns: 2}, false},
 	}
 	for _, tt := range tests {
