@@ -16,10 +16,11 @@ import (
 // Config holds all settings of the gateway.
 type Config struct {
 	config.Base
-	HTTPAddr string `env:"HTTP_ADDR" envDefault:":8080"`
-	AuthAddr string `env:"AUTH_GRPC_ADDR,required,notEmpty"`
-	UserAddr string `env:"USER_GRPC_ADDR,required,notEmpty"`
-	TLS      grpcx.TLSConfig
+	HTTPAddr  string `env:"HTTP_ADDR" envDefault:":8080"`
+	AuthAddr  string `env:"AUTH_GRPC_ADDR,required,notEmpty"`
+	UserAddr  string `env:"USER_GRPC_ADDR,required,notEmpty"`
+	EventAddr string `env:"EVENT_GRPC_ADDR,required,notEmpty"`
+	TLS       grpcx.TLSConfig
 	// AllowedOrigins are the web frontends that may call the API.
 	AllowedOrigins []string `env:"CORS_ALLOWED_ORIGINS"`
 	// TrustedProxies may set X-Forwarded-For. Empty trusts nobody.

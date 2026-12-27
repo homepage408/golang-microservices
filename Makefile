@@ -133,8 +133,8 @@ migrate-new: ## Create empty migration files, needs SERVICE and NAME
 
 # --- Services -----------------------------------------------------------------
 
-.PHONY: run-auth run-user
-run-auth run-user: run-%: ## Run a service on the host, for example run-auth
+.PHONY: run-auth run-user run-event
+run-auth run-user run-event: run-%: ## Run a service on the host, for example run-auth
 	@mkdir -p bin && go build -ldflags "$(LDFLAGS)" -o bin/$*-service ./services/$*-service/cmd
 	@exec scripts/with-env.sh $* app bin/$*-service
 

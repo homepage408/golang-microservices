@@ -65,6 +65,13 @@ Set-Cookie: refresh_token=<acak>; Path=/api/v1/auth; HttpOnly; Secure; SameSite=
 | `email` | Format email, maksimal 254 karakter, di-trim lalu diubah ke huruf kecil |
 | `password` | 12–128 karakter, tidak di-trim |
 | `full_name` | 1–100 karakter setelah di-trim |
+| `title` event | 3–150 karakter setelah di-trim |
+| `venue`, `city` | 1–150 dan 1–100 karakter setelah di-trim |
+| `description` | Maksimal 5000 karakter, boleh berisi baris baru |
+| Jenis tiket | Maksimal 10 per event, nama 1–50 karakter dan tidak boleh sama (huruf besar/kecil dianggap sama) |
+| `price_amount`, `quota` | 1–1.000.000.000 rupiah dan 1–100.000 |
+| Waktu | RFC 3339, disimpan sampai ketelitian detik; akhir harus setelah awal |
+| `q`, `limit` | Maksimal 100 karakter; 1–50, default 20 |
 | Body | Maksimal 1 MiB, `Content-Type: application/json`, field tak dikenal ditolak (kecuali webhook) |
 
 ### 1.3 Format error
@@ -108,7 +115,40 @@ Set-Cookie: refresh_token=<acak>; Path=/api/v1/auth; HttpOnly; Secure; SameSite=
 
 ### 1.4 Tiket: request dan response
 
-**Daftar event:** `GET /events?q=jazz&city=Bandung&from=2027-01-01T00:00:00Z&limit=20&cursor=...`. `limit` maksimal 50. Response membawa `next_cursor`, kosong jika sudah habis.
+**Daftar event:** `GET /events?q=jazz&city=Bandung&from=2027-01-01T00:00:00Z&limit=20&cursor=...`. `limit` maksimal 50. Response membawa `next_cursor`, kosong jika sudah habis. Hanya event yang sudah dipublikasikan dan belum selesai yang muncul, tanpa `description`. `city` harus sama persis, tanpa membedakan huruf besar dan kecil.
+
+```json
+{
+  "data": {
+    "events": [{
+      "event_id": "0193...",
+      "title": "Konser Jazz",
+      "venue": "Sabuga",
+      "city": "Bandung",
+      "starts_at": "2027-01-02T19:00:00Z",
+      "ends_at": "2027-01-02T21:00:00Z",
+      "status": "published",
+      "ticket_types": [{
+        "ticket_type_id": "0193...", "name": "Reguler", "price_amount": 250000, "currency": "IDR", "quota": 100,
+        "sales_start_at": "2026-12-28T00:00:00Z", "sales_end_at": "2027-01-02T18:00:00Z"
+      }]
+    }],
+    "next_cursor": ""
+  }
+}
+```
+
+**Detail event** dan semua endpoint organizer yang mengubah event mengembalikan satu objek event dengan bentuk yang sama, ditambah `description`. Detail tetap bisa dibuka setelah event selesai.
+
+**Membuat event** mengirim `title`, `description`, `venue`, `city`, `starts_at`, dan `ends_at`. `PATCH` memakai field yang sama; field yang tidak dikirim atau bernilai `null` tidak berubah.
+
+**Mengatur jenis tiket** mengganti seluruh daftar, sehingga ID jenis tiket ikut berganti:
+
+```json
+{ "ticket_types": [{ "name": "Reguler", "price_amount": 250000, "quota": 100, "sales_start_at": "2026-12-28T00:00:00Z", "sales_end_at": "2027-01-02T18:00:00Z" }] }
+```
+
+**Mempublikasikan** tanpa body. Setelah itu event, harga, dan kuota **tidak bisa diubah lagi**, jadi client perlu meminta konfirmasi. Jika syaratnya belum terpenuhi, `409 EVENT_NOT_PUBLISHABLE` menyebutkan alasannya di `details`.
 
 **Membuat pesanan** wajib menyertakan header `Idempotency-Key` (16–100 karakter, disarankan UUID). Client memakai key yang sama saat mengulang request yang gagal di jaringan.
 
@@ -273,7 +313,7 @@ option go_package = "github.com/homepage408/golang-microservices/gen/event/v1;ev
 service EventService {
   rpc ListEvents(ListEventsRequest) returns (ListEventsResponse);
   rpc GetEvent(GetEventRequest) returns (GetEventResponse);
-  // Semua RPC di bawah butuh role organizer dan memeriksa kepemilikan.
+  // Semua RPC di bawah butuh role organizer dan hanya menjangkau event milik pemanggil.
   rpc ListMyEvents(ListMyEventsRequest) returns (ListMyEventsResponse);
   rpc CreateEvent(CreateEventRequest) returns (CreateEventResponse);
   rpc UpdateEvent(UpdateEventRequest) returns (UpdateEventResponse);

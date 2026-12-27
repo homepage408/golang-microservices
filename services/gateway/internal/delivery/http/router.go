@@ -9,6 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	authv1 "github.com/homepage408/golang-microservices/gen/auth/v1"
+	eventv1 "github.com/homepage408/golang-microservices/gen/event/v1"
 	userv1 "github.com/homepage408/golang-microservices/gen/user/v1"
 	"github.com/homepage408/golang-microservices/pkg/apperror"
 	"github.com/homepage408/golang-microservices/pkg/jwtx"
@@ -27,6 +28,7 @@ type Options struct {
 	TrustedProxies []string
 	Auth           authv1.AuthServiceClient
 	User           userv1.UserServiceClient
+	Event          eventv1.EventServiceClient
 	Verifier       *jwtx.Verifier
 	Limiter        *ratelimit.Limiter
 	Cookies        CookieOptions
@@ -68,5 +70,18 @@ func NewRouter(opts Options) (*gin.Engine, error) {
 	user := userHandler{client: opts.User}
 	userRoutes := r.Group("/api/v1/users", noStore, requireUser(opts.Verifier))
 	userRoutes.GET("/me", limit.perUser("me", 120, time.Minute), user.me)
+
+	event := eventHandler{client: opts.Event}
+	eventRoutes := r.Group("/api/v1/events")
+	eventRoutes.GET("", limit.perIP("event-list", 60, time.Minute), event.list)
+	eventRoutes.GET("/:id", limit.perIP("event-get", 60, time.Minute), event.get)
+
+	organizer := organizerHandler{client: opts.Event}
+	organizerRoutes := r.Group("/api/v1/organizer/events", noStore, requireUser(opts.Verifier), requireRole("organizer"))
+	organizerRoutes.GET("", limit.perUser("my-events", 60, time.Minute), organizer.list)
+	organizerRoutes.POST("", limit.perUser("event-create", 20, time.Minute), organizer.create)
+	organizerRoutes.PATCH("/:id", limit.perUser("event-update", 20, time.Minute), organizer.update)
+	organizerRoutes.PUT("/:id/ticket-types", limit.perUser("ticket-types", 20, time.Minute), organizer.setTicketTypes)
+	organizerRoutes.POST("/:id/publish", limit.perUser("event-publish", 20, time.Minute), organizer.publish)
 	return r, nil
 }

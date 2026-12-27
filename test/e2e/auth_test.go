@@ -65,7 +65,8 @@ func start(t *testing.T, kafkaAddr string) *platform {
 
 	for name, path := range map[string]string{
 		"auth-service": "./services/auth-service/cmd", "admin": "./services/auth-service/cmd/admin",
-		"user-service": "./services/user-service/cmd", "gateway": "./services/gateway/cmd",
+		"user-service": "./services/user-service/cmd", "event-service": "./services/event-service/cmd",
+		"gateway": "./services/gateway/cmd",
 	} {
 		build := exec.CommandContext(t.Context(), "go", "build", "-o", filepath.Join(p.bin, name), path) //nolint:gosec // fixed arguments
 		build.Dir = testkit.RepoRoot()
@@ -77,9 +78,10 @@ func start(t *testing.T, kafkaAddr string) *platform {
 	p.pg, p.redis = pg, testkit.StartRedis(t)
 	pg.Migrate(t, "auth")
 	pg.Migrate(t, "user")
+	pg.Migrate(t, "event")
 
 	private, public := testkit.NewJWTKey(t)
-	authAddr, userAddr, httpAddr := testkit.FreeAddr(t), testkit.FreeAddr(t), testkit.FreeAddr(t)
+	authAddr, userAddr, eventAddr, httpAddr := testkit.FreeAddr(t), testkit.FreeAddr(t), testkit.FreeAddr(t), testkit.FreeAddr(t)
 	p.url = "http://" + httpAddr
 
 	common := []string{
@@ -87,7 +89,7 @@ func start(t *testing.T, kafkaAddr string) *platform {
 		"REDIS_ADDR=" + p.redis.Config.Addr, "REDIS_PASSWORD=" + p.redis.Config.Password.Reveal(), "REDIS_TLS=false",
 		"KAFKA_BROKERS=" + kafkaAddr, "KAFKA_TLS=false",
 		"JWT_ISSUER=e2e", "JWT_AUDIENCE=e2e", "JWT_KEY_ID=k1",
-		"AUTH_GRPC_ADDR=" + authAddr, "USER_GRPC_ADDR=" + userAddr,
+		"AUTH_GRPC_ADDR=" + authAddr, "USER_GRPC_ADDR=" + userAddr, "EVENT_GRPC_ADDR=" + eventAddr,
 	}
 	env := func(extra ...string) []string { return append(append([]string{}, common...), extra...) }
 	db := func(service string) []string {
@@ -100,6 +102,7 @@ func start(t *testing.T, kafkaAddr string) *platform {
 	p.authEnv = env(append(db("auth"), "GRPC_ADDR="+authAddr, "JWT_PRIVATE_KEY_BASE64="+private)...)
 	p.run(t, "auth-service", p.authEnv)
 	p.run(t, "user-service", env(append(db("user"), "GRPC_ADDR="+userAddr)...))
+	p.run(t, "event-service", env(append(db("event"), "GRPC_ADDR="+eventAddr)...))
 	p.run(t, "gateway", env("HTTP_ADDR="+httpAddr, "JWT_PUBLIC_KEY_BASE64="+public, "COOKIE_SECURE=false",
 		"CORS_ALLOWED_ORIGINS="+frontend, "TRUSTED_PROXIES=127.0.0.1"))
 
@@ -118,7 +121,7 @@ func start(t *testing.T, kafkaAddr string) *platform {
 			err = json.NewDecoder(resp.Body).Decode(&ready)
 			_ = resp.Body.Close()
 			up := ready.Data.Services
-			if err == nil && len(up) == 2 && !slices.Contains(slices.Collect(maps.Values(up)), "down") {
+			if err == nil && len(up) == 3 && !slices.Contains(slices.Collect(maps.Values(up)), "down") {
 				return p
 			}
 		}

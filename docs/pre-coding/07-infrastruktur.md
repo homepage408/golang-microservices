@@ -109,6 +109,7 @@ Usecase tidak mengenal Kafka: event ditulis repository ke outbox, dan consumer a
 | event-service | Keterangan |
 | :--- | :--- |
 | `GRPC_ADDR` | Default `:50053` |
+| `EVENT_CACHE_TTL` | Default `5m` |
 | `DB_*`, `REDIS_*`, `KAFKA_*` | Sama seperti service lain |
 
 | booking-service | Keterangan |

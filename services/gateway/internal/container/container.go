@@ -9,6 +9,7 @@ import (
 	"google.golang.org/grpc"
 
 	authv1 "github.com/homepage408/golang-microservices/gen/auth/v1"
+	eventv1 "github.com/homepage408/golang-microservices/gen/event/v1"
 	userv1 "github.com/homepage408/golang-microservices/gen/user/v1"
 	"github.com/homepage408/golang-microservices/pkg/jwtx"
 	"github.com/homepage408/golang-microservices/pkg/lifecycle"
@@ -43,13 +44,20 @@ func Build(cfg config.Config, log *slog.Logger, m *lifecycle.Manager) error {
 	}
 	m.OnClose("user client", func(context.Context) error { return userConn.Close() })
 
-	readiness := http.NewReadiness(map[string]grpc.ClientConnInterface{"auth": authConn, "user": userConn})
+	eventConn, err := client.NewEvent(cfg.EventAddr, cfg.TLS)
+	if err != nil {
+		return err
+	}
+	m.OnClose("event client", func(context.Context) error { return eventConn.Close() })
+
+	readiness := http.NewReadiness(map[string]grpc.ClientConnInterface{"auth": authConn, "user": userConn, "event": eventConn})
 	router, err := http.NewRouter(http.Options{
 		Log:            log,
 		AllowedOrigins: cfg.AllowedOrigins,
 		TrustedProxies: cfg.TrustedProxies,
 		Auth:           authv1.NewAuthServiceClient(authConn),
 		User:           userv1.NewUserServiceClient(userConn),
+		Event:          eventv1.NewEventServiceClient(eventConn),
 		Verifier:       verifier,
 		Limiter:        ratelimit.New(redis, log),
 		Cookies: http.CookieOptions{

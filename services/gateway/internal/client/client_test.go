@@ -11,6 +11,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	authv1 "github.com/homepage408/golang-microservices/gen/auth/v1"
+	eventv1 "github.com/homepage408/golang-microservices/gen/event/v1"
 	userv1 "github.com/homepage408/golang-microservices/gen/user/v1"
 	"github.com/homepage408/golang-microservices/pkg/apperror"
 	"github.com/homepage408/golang-microservices/pkg/grpcx"
@@ -27,6 +28,7 @@ func startUnavailable(t *testing.T) (addr string, attempts *atomic.Int32) {
 		}))
 	authv1.RegisterAuthServiceServer(server, authv1.UnimplementedAuthServiceServer{})
 	userv1.RegisterUserServiceServer(server, userv1.UnimplementedUserServiceServer{})
+	eventv1.RegisterEventServiceServer(server, eventv1.UnimplementedEventServiceServer{})
 	lis, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -49,7 +51,13 @@ func TestOnlyReadsAreRetried(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = userConn.Close() })
+	eventConn, err := NewEvent(addr, grpcx.TLSConfig{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = eventConn.Close() })
 	auth, user := authv1.NewAuthServiceClient(authConn), userv1.NewUserServiceClient(userConn)
+	event := eventv1.NewEventServiceClient(eventConn)
 
 	ctx := t.Context()
 	for _, tt := range []struct {
@@ -62,6 +70,13 @@ func TestOnlyReadsAreRetried(t *testing.T) {
 		{"Register", func() error { _, err := auth.Register(ctx, &authv1.RegisterRequest{}); return err }, 1},
 		{"Logout", func() error { _, err := auth.Logout(ctx, &authv1.LogoutRequest{}); return err }, 1},
 		{"GetMe", func() error { _, err := user.GetMe(ctx, &userv1.GetMeRequest{}); return err }, 3},
+		{"ListEvents", func() error { _, err := event.ListEvents(ctx, &eventv1.ListEventsRequest{}); return err }, 3},
+		{"GetEvent", func() error { _, err := event.GetEvent(ctx, &eventv1.GetEventRequest{}); return err }, 3},
+		{"ListMyEvents", func() error { _, err := event.ListMyEvents(ctx, &eventv1.ListMyEventsRequest{}); return err }, 3},
+		{"CreateEvent", func() error { _, err := event.CreateEvent(ctx, &eventv1.CreateEventRequest{}); return err }, 1},
+		{"UpdateEvent", func() error { _, err := event.UpdateEvent(ctx, &eventv1.UpdateEventRequest{}); return err }, 1},
+		{"SetTicketTypes", func() error { _, err := event.SetTicketTypes(ctx, &eventv1.SetTicketTypesRequest{}); return err }, 1},
+		{"PublishEvent", func() error { _, err := event.PublishEvent(ctx, &eventv1.PublishEventRequest{}); return err }, 1},
 	} {
 		attempts.Store(0)
 		if got := apperror.From(tt.call()).Code; got != apperror.ServiceUnavailable {

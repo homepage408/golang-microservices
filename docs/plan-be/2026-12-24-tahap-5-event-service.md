@@ -1,8 +1,8 @@
 # Tahap 5: event-service
 
 - **Tanggal**: 2026-12-24
-- **Status**: Draft
-- **Prasyarat**: Tahap 4, dan **keputusan kuota atau nomor kursi**
+- **Status**: Completed (2026-12-27)
+- **Prasyarat**: Tahap 4, dan keputusan **kuota per kategori** (disetujui 2026-12-27)
 - **Semua tahap**: [README](README.md)
 
 ## 1. Tujuan dan cakupan
@@ -26,13 +26,13 @@ Rancangan: [04 §8](../pre-coding/04-database.md#8-skema-event_db), [05 §1.4](.
 
 ## 3. Langkah
 
-- [ ] **1. Rangka service dan migrasi.**
-- [ ] **2. Draft.** Buat, ubah, dan daftar milik sendiri. Setiap query memuat `organizer_id`.
-- [ ] **3. Jenis tiket.** `PUT` mengganti seluruh daftar dalam satu transaksi, setelah me-lock baris event agar tidak bertabrakan dengan publikasi.
-- [ ] **4. Publikasi.** `UPDATE ... WHERE status = 'draft'` lalu tulis outbox, dalam satu transaksi.
-- [ ] **5. Daftar dan pencarian publik.** Hanya event yang sudah dipublikasikan dan belum selesai.
-- [ ] **6. Cache detail.** Hanya event yang sudah dipublikasikan. Draft tidak pernah masuk cache.
-- [ ] **7. Route gateway**, rate limit, dan pemeriksaan role.
+- [x] **1. Rangka service dan migrasi.**
+- [x] **2. Draft.** Buat, ubah, dan daftar milik sendiri. Setiap query memuat `organizer_id`.
+- [x] **3. Jenis tiket.** `PUT` mengganti seluruh daftar dalam satu transaksi, setelah me-lock baris event agar tidak bertabrakan dengan publikasi.
+- [x] **4. Publikasi.** `UPDATE ... WHERE status = 'draft'` lalu tulis outbox, dalam satu transaksi.
+- [x] **5. Daftar dan pencarian publik.** Hanya event yang sudah dipublikasikan dan belum selesai.
+- [x] **6. Cache detail.** Hanya event yang sudah dipublikasikan. Draft tidak pernah masuk cache.
+- [x] **7. Route gateway**, rate limit, dan pemeriksaan role.
 
 ## 4. Aturan
 
@@ -61,10 +61,18 @@ Kata kunci pencarian diproses dengan `websearch_to_tsquery('simple', $1)`, yang 
 
 ## Selesai jika
 
-- [ ] Kriteria Milestone 5 di PRD lulus lewat E2E
-- [ ] `event.published` terlihat di Kafka dengan isi lengkap
+- [x] Kriteria Milestone 5 di PRD lulus lewat E2E
+- [x] `event.published` terlihat di Kafka dengan isi lengkap
 
 ## Risiko
 
 - **Harga dan kuota terkunci setelah publikasi.** Salah ketik berarti harus membuat event baru, jadi pesan di API perlu menjelaskannya.
 - **Pencarian tanpa stemming.** Konfigurasi `simple` hanya mencocokkan kata utuh, jadi "konser" tidak menemukan "konserku".
+
+## Penyimpangan
+
+- **Batas harga 1 miliar rupiah per tiket** ditambahkan agar salah ketik tidak lolos dan total pesanan tidak mungkin melewati batas angka.
+- **Masa penjualan yang sudah lewat** juga menolak publikasi, karena tiketnya tidak akan pernah bisa dijual.
+- **Cache tidak perlu dihapus**, karena event yang sudah dipublikasikan tidak pernah berubah. Jika nanti ada pembatalan event, cache harus dihapus saat itu.
+- **Cursor tidak ditandatangani.** Isinya hanya posisi, dan pemeriksaan pemilik tetap ada di query.
+- **E2E** ada di `test/e2e/organizer_test.go`.

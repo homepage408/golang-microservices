@@ -251,6 +251,7 @@ func TestLoginLimitPerEmail(t *testing.T) {
 		}
 		return allowed
 	}
+	started := time.Now()
 	// One address must not lock out the owner of the email.
 	if n := attempts("198.51.100.1"); n != 5 {
 		t.Errorf("%d logins from the attacker, want 5", n)
@@ -263,8 +264,9 @@ func TestLoginLimitPerEmail(t *testing.T) {
 	for i := range 8 {
 		total += attempts("203.0.113." + strconv.Itoa(i+1))
 	}
-	if total != 30 {
-		t.Errorf("%d logins for one email, want 30", total)
+	// One more is allowed every two seconds, which matters on a busy machine.
+	if most := 30 + int(time.Since(started)/(2*time.Second)); total < 30 || total > most {
+		t.Errorf("%d logins for one email, want 30 to %d", total, most)
 	}
 }
 

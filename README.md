@@ -2,7 +2,7 @@
 
 Platform pemesanan tiket event berbasis microservices, dibangun dengan Go, Gin, gRPC, PostgreSQL, Redis, dan Kafka.
 
-> **Status:** Tahap 4, outbox dan Kafka. Register, login, refresh, logout, dan `/users/me` sudah berjalan, dan setiap registrasi mengirim event yang membuat profil di user-service. Berikutnya event-service.
+> **Status:** Tahap 5, event-service. Organizer bisa membuat event dengan beberapa jenis tiket lalu mempublikasikannya, dan publik bisa mencari serta melihatnya. Berikutnya booking-service.
 
 ## Prasyarat
 
@@ -20,10 +20,11 @@ make migrate-up  # membuat tabel
 make keys        # membuat kunci JWT lokal, cukup sekali
 make run-auth    # di terminal terpisah
 make run-user    # di terminal terpisah
+make run-event   # di terminal terpisah
 make run-gateway # di terminal terpisah, http://127.0.0.1:18080
 ```
 
-Setelah mengambil versi baru, jalankan lagi `make up` dan `make migrate-up` untuk membuat topik dan tabel yang baru.
+Setelah mengambil versi baru, jalankan lagi `make up` dan `make migrate-up` untuk membuat topik dan tabel yang baru, lalu salin variabel baru dari `.env.example` ke `.env` jika ada.
 
 Hentikan service dengan `Ctrl+C` dan dependensi dengan `make down`. Email lokal bisa dilihat di http://localhost:18025. Jika ada port yang bentrok, ubah di `.env`.
 

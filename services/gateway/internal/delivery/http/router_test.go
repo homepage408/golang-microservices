@@ -64,6 +64,7 @@ type fixture struct {
 	logs       *bytes.Buffer
 	readiness  *Readiness
 	user       *fakeUser
+	event      *fakeEvent
 	signer     *jwtx.Signer
 	privateKey string
 }
@@ -88,18 +89,18 @@ func newFixture(t *testing.T, login func(context.Context, *authv1.LoginRequest) 
 	// Nothing listens there, so the limits are kept in memory.
 	noRedis := redis.NewClient(&redis.Options{Addr: "127.0.0.1:1", MaxRetries: -1})
 	t.Cleanup(func() { _ = noRedis.Close() })
-	user := &fakeUser{}
+	user, event := &fakeUser{}, &fakeEvent{}
 	log := logger.New(logs, slog.LevelDebug, "gateway", "local")
 	router, err := NewRouter(Options{
 		Log: log, AllowedOrigins: []string{origin},
-		Auth: fakeAuth{login: login}, User: user, Readiness: readiness,
+		Auth: fakeAuth{login: login}, User: user, Event: event, Readiness: readiness,
 		Verifier: verifier, Limiter: ratelimit.New(noRedis, log),
 		Cookies: CookieOptions{Secure: true, SameSite: http.SameSiteLaxMode},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return fixture{router, logs, readiness, user, signer, private}
+	return fixture{router, logs, readiness, user, event, signer, private}
 }
 
 func (f fixture) send(t *testing.T, method, path, body string, headers map[string]string) *httptest.ResponseRecorder {
