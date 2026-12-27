@@ -1,0 +1,15 @@
+syntax = "proto3";
+
+package events.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/homepage408/golang-microservices/gen/events/v1;eventsv1";
+
+message UserRegistered {
+  string event_id = 1;
+  google.protobuf.Timestamp occurred_at = 2;
+  string user_id = 3;
+  string email = 4;
+  string full_name = 5;
+}

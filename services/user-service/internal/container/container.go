@@ -1,0 +1,78 @@
+// Package container wires the dependencies of user-service.
+package container
+
+import (
+	"context"
+	"log/slog"
+	"time"
+
+	userv1 "github.com/homepage408/golang-microservices/gen/user/v1"
+	"github.com/homepage408/golang-microservices/pkg/grpcx"
+	"github.com/homepage408/golang-microservices/pkg/kafkax"
+	"github.com/homepage408/golang-microservices/pkg/lifecycle"
+	"github.com/homepage408/golang-microservices/pkg/postgres"
+	"github.com/homepage408/golang-microservices/pkg/redisx"
+	"github.com/homepage408/golang-microservices/services/user-service/internal/config"
+	grpcdelivery "github.com/homepage408/golang-microservices/services/user-service/internal/delivery/grpc"
+	"github.com/homepage408/golang-microservices/services/user-service/internal/infrastructure/authclient"
+	"github.com/homepage408/golang-microservices/services/user-service/internal/repository"
+	"github.com/homepage408/golang-microservices/services/user-service/internal/usecase"
+)
+
+const optionalCheckTimeout = 3 * time.Second
+
+// Build creates all dependencies and registers them with m. When it fails, the
+// caller must close m to release what was already created.
+func Build(ctx context.Context, cfg config.Config, log *slog.Logger, m *lifecycle.Manager) error {
+	db, err := postgres.Open(ctx, cfg.DB)
+	if err != nil {
+		return err
+	}
+	m.OnClose("postgres", func(context.Context) error { db.Close(); return nil })
+
+	redisx.SetLogger(log)
+	redis := redisx.New(cfg.Redis)
+	m.OnClose("redis", func(context.Context) error { return redis.Close() })
+
+	kafka, err := kafkax.NewClient(cfg.Kafka, "user-service")
+	if err != nil {
+		return err
+	}
+	m.OnClose("kafka", func(context.Context) error { return kafka.Close() })
+
+	// Profiles are served without cache or events, so these are only warnings.
+	checkCtx, cancel := context.WithTimeout(ctx, optionalCheckTimeout)
+	defer cancel()
+	if err := redis.Ping(checkCtx).Err(); err != nil {
+		log.Warn("redis is not reachable yet", "error", err)
+	}
+	if err := kafkax.Ping(checkCtx, kafka); err != nil {
+		log.Warn("kafka is not reachable yet", "error", err)
+	}
+
+	authConn, err := authclient.Dial(cfg.AuthAddr, cfg.TLS)
+	if err != nil {
+		return err
+	}
+	m.OnClose("auth client", func(context.Context) error { return authConn.Close() })
+
+	profiles := usecase.New(
+		repository.NewProfiles(db),
+		repository.NewCache(redis, cfg.CacheTTL, log),
+		authclient.New(authConn),
+		log,
+	)
+
+	server, err := grpcx.NewServer(grpcx.ServerOptions{
+		Addr: cfg.GRPCAddr, TLS: cfg.TLS, Log: log,
+		Allowed:      grpcdelivery.AllowedCallers,
+		Ready:        db.Ping,
+		DrainTimeout: cfg.DrainTimeout(),
+	})
+	if err != nil {
+		return err
+	}
+	userv1.RegisterUserServiceServer(server.Registrar(), grpcdelivery.NewServer(profiles))
+	m.Go("grpc server", server.Run)
+	return nil
+}
