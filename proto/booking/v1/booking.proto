@@ -1,0 +1,113 @@
+syntax = "proto3";
+
+package booking.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/homepage408/golang-microservices/gen/booking/v1;bookingv1";
+
+service BookingService {
+  rpc GetAvailability(GetAvailabilityRequest) returns (GetAvailabilityResponse);
+  rpc CreateBooking(CreateBookingRequest) returns (CreateBookingResponse);
+  rpc ListBookings(ListBookingsRequest) returns (ListBookingsResponse);
+  rpc GetBooking(GetBookingRequest) returns (GetBookingResponse);
+  rpc CancelBooking(CancelBookingRequest) returns (CancelBookingResponse);
+  // Internal: only for payment-service.
+  rpc GetPayableBooking(GetPayableBookingRequest) returns (GetPayableBookingResponse);
+}
+
+enum BookingStatus {
+  BOOKING_STATUS_UNSPECIFIED = 0;
+  BOOKING_STATUS_PENDING_PAYMENT = 1;
+  BOOKING_STATUS_CONFIRMED = 2;
+  BOOKING_STATUS_EXPIRED = 3;
+  BOOKING_STATUS_CANCELLED = 4;
+}
+
+message Booking {
+  string id = 1;
+  string event_id = 2;
+  string event_title = 3;
+  BookingStatus status = 4;
+  int64 total_amount = 5;
+  string currency = 6;
+  google.protobuf.Timestamp expires_at = 7;
+  repeated BookingItem items = 8;
+  repeated Ticket tickets = 9;
+}
+
+message BookingItem {
+  string ticket_type_id = 1;
+  string name = 2;
+  int32 quantity = 3;
+  int64 unit_price = 4;
+}
+
+message Ticket {
+  string id = 1;
+  string ticket_type_id = 2;
+  string code = 3;
+}
+
+message GetAvailabilityRequest {
+  string event_id = 1;
+}
+
+message GetAvailabilityResponse {
+  message Item {
+    string ticket_type_id = 1;
+    int32 remaining = 2;
+  }
+  repeated Item items = 1;
+}
+
+message CreateBookingRequest {
+  message Item {
+    string ticket_type_id = 1;
+    int32 quantity = 2;
+  }
+  string event_id = 1;
+  repeated Item items = 2;
+  string idempotency_key = 3;
+}
+
+message CreateBookingResponse {
+  Booking booking = 1;
+}
+
+message ListBookingsRequest {
+  int32 limit = 1;
+  string cursor = 2;
+}
+
+message ListBookingsResponse {
+  repeated Booking bookings = 1;
+  string next_cursor = 2;
+}
+
+message GetBookingRequest {
+  string booking_id = 1;
+}
+
+message GetBookingResponse {
+  Booking booking = 1;
+}
+
+message CancelBookingRequest {
+  string booking_id = 1;
+}
+
+message CancelBookingResponse {
+  Booking booking = 1;
+}
+
+message GetPayableBookingRequest {
+  string booking_id = 1;
+}
+
+message GetPayableBookingResponse {
+  string booking_id = 1;
+  int64 amount = 2;
+  string currency = 3;
+  google.protobuf.Timestamp expires_at = 4;
+}

@@ -99,6 +99,82 @@ func (x *EventPublished) GetTicketTypes() []*EventPublished_TicketType {
 	return nil
 }
 
+type BookingExpired struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	EventId       string                 `protobuf:"bytes,1,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
+	OccurredAt    *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=occurred_at,json=occurredAt,proto3" json:"occurred_at,omitempty"`
+	BookingId     string                 `protobuf:"bytes,3,opt,name=booking_id,json=bookingId,proto3" json:"booking_id,omitempty"`
+	UserId        string                 `protobuf:"bytes,4,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	EventTitle    string                 `protobuf:"bytes,5,opt,name=event_title,json=eventTitle,proto3" json:"event_title,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BookingExpired) Reset() {
+	*x = BookingExpired{}
+	mi := &file_events_v1_ticketing_events_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BookingExpired) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BookingExpired) ProtoMessage() {}
+
+func (x *BookingExpired) ProtoReflect() protoreflect.Message {
+	mi := &file_events_v1_ticketing_events_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BookingExpired.ProtoReflect.Descriptor instead.
+func (*BookingExpired) Descriptor() ([]byte, []int) {
+	return file_events_v1_ticketing_events_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *BookingExpired) GetEventId() string {
+	if x != nil {
+		return x.EventId
+	}
+	return ""
+}
+
+func (x *BookingExpired) GetOccurredAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.OccurredAt
+	}
+	return nil
+}
+
+func (x *BookingExpired) GetBookingId() string {
+	if x != nil {
+		return x.BookingId
+	}
+	return ""
+}
+
+func (x *BookingExpired) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *BookingExpired) GetEventTitle() string {
+	if x != nil {
+		return x.EventTitle
+	}
+	return ""
+}
+
 type EventPublished_TicketType struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	TicketTypeId  string                 `protobuf:"bytes,1,opt,name=ticket_type_id,json=ticketTypeId,proto3" json:"ticket_type_id,omitempty"`
@@ -114,7 +190,7 @@ type EventPublished_TicketType struct {
 
 func (x *EventPublished_TicketType) Reset() {
 	*x = EventPublished_TicketType{}
-	mi := &file_events_v1_ticketing_events_proto_msgTypes[1]
+	mi := &file_events_v1_ticketing_events_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -126,7 +202,7 @@ func (x *EventPublished_TicketType) String() string {
 func (*EventPublished_TicketType) ProtoMessage() {}
 
 func (x *EventPublished_TicketType) ProtoReflect() protoreflect.Message {
-	mi := &file_events_v1_ticketing_events_proto_msgTypes[1]
+	mi := &file_events_v1_ticketing_events_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -212,7 +288,16 @@ const file_events_v1_ticketing_events_proto_rawDesc = "" +
 	"\x05quota\x18\x05 \x01(\x05R\x05quota\x12@\n" +
 	"\x0esales_start_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\fsalesStartAt\x12<\n" +
 	"\fsales_end_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"salesEndAtBDZBgithub.com/homepage408/golang-microservices/gen/events/v1;eventsv1b\x06proto3"
+	"salesEndAt\"\xc1\x01\n" +
+	"\x0eBookingExpired\x12\x19\n" +
+	"\bevent_id\x18\x01 \x01(\tR\aeventId\x12;\n" +
+	"\voccurred_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"occurredAt\x12\x1d\n" +
+	"\n" +
+	"booking_id\x18\x03 \x01(\tR\tbookingId\x12\x17\n" +
+	"\auser_id\x18\x04 \x01(\tR\x06userId\x12\x1f\n" +
+	"\vevent_title\x18\x05 \x01(\tR\n" +
+	"eventTitleBDZBgithub.com/homepage408/golang-microservices/gen/events/v1;eventsv1b\x06proto3"
 
 var (
 	file_events_v1_ticketing_events_proto_rawDescOnce sync.Once
@@ -226,22 +311,24 @@ func file_events_v1_ticketing_events_proto_rawDescGZIP() []byte {
 	return file_events_v1_ticketing_events_proto_rawDescData
 }
 
-var file_events_v1_ticketing_events_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_events_v1_ticketing_events_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
 var file_events_v1_ticketing_events_proto_goTypes = []any{
 	(*EventPublished)(nil),            // 0: events.v1.EventPublished
-	(*EventPublished_TicketType)(nil), // 1: events.v1.EventPublished.TicketType
-	(*timestamppb.Timestamp)(nil),     // 2: google.protobuf.Timestamp
+	(*BookingExpired)(nil),            // 1: events.v1.BookingExpired
+	(*EventPublished_TicketType)(nil), // 2: events.v1.EventPublished.TicketType
+	(*timestamppb.Timestamp)(nil),     // 3: google.protobuf.Timestamp
 }
 var file_events_v1_ticketing_events_proto_depIdxs = []int32{
-	2, // 0: events.v1.EventPublished.occurred_at:type_name -> google.protobuf.Timestamp
-	1, // 1: events.v1.EventPublished.ticket_types:type_name -> events.v1.EventPublished.TicketType
-	2, // 2: events.v1.EventPublished.TicketType.sales_start_at:type_name -> google.protobuf.Timestamp
-	2, // 3: events.v1.EventPublished.TicketType.sales_end_at:type_name -> google.protobuf.Timestamp
-	4, // [4:4] is the sub-list for method output_type
-	4, // [4:4] is the sub-list for method input_type
-	4, // [4:4] is the sub-list for extension type_name
-	4, // [4:4] is the sub-list for extension extendee
-	0, // [0:4] is the sub-list for field type_name
+	3, // 0: events.v1.EventPublished.occurred_at:type_name -> google.protobuf.Timestamp
+	2, // 1: events.v1.EventPublished.ticket_types:type_name -> events.v1.EventPublished.TicketType
+	3, // 2: events.v1.BookingExpired.occurred_at:type_name -> google.protobuf.Timestamp
+	3, // 3: events.v1.EventPublished.TicketType.sales_start_at:type_name -> google.protobuf.Timestamp
+	3, // 4: events.v1.EventPublished.TicketType.sales_end_at:type_name -> google.protobuf.Timestamp
+	5, // [5:5] is the sub-list for method output_type
+	5, // [5:5] is the sub-list for method input_type
+	5, // [5:5] is the sub-list for extension type_name
+	5, // [5:5] is the sub-list for extension extendee
+	0, // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_events_v1_ticketing_events_proto_init() }
@@ -255,7 +342,7 @@ func file_events_v1_ticketing_events_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_events_v1_ticketing_events_proto_rawDesc), len(file_events_v1_ticketing_events_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   2,
+			NumMessages:   3,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

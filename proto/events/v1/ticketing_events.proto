@@ -23,3 +23,11 @@ message EventPublished {
   string title = 4;
   repeated TicketType ticket_types = 5;
 }
+
+message BookingExpired {
+  string event_id = 1;
+  google.protobuf.Timestamp occurred_at = 2;
+  string booking_id = 3;
+  string user_id = 4;
+  string event_title = 5;
+}
