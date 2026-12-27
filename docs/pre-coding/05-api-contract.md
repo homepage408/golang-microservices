@@ -50,7 +50,7 @@ Register tidak otomatis login.
 Set-Cookie: refresh_token=<acak>; Path=/api/v1/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=604800
 ```
 
-**Logout** bersifat idempoten: tetap `204` walau cookie tidak ada atau token sudah tidak berlaku.
+**Logout** bersifat idempoten: tetap `204` walau cookie tidak ada atau token sudah tidak berlaku. Jika auth-service sedang mati, balasannya `503` dan cookie dipertahankan, supaya client bisa mencoba lagi.
 
 **Users/me**
 

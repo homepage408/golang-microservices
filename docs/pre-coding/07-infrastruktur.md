@@ -161,12 +161,12 @@ Di lokal, jalankan `make certs` lalu isi `LOCAL_MTLS=true` di `.env` untuk menco
 | `make migrate-up` / `make migrate-down` | Migrasi; `down` hanya mundur satu langkah |
 | `make run-<service>` | Menjalankan satu service, misalnya `make run-booking` |
 | `make run-all` | Menjalankan semua service dan fakepay |
-| `make grant-organizer EMAIL=...` | Memberi role organizer |
+| `make grant-organizer EMAIL=...` / `make revoke-organizer EMAIL=...` | Memberi atau mencabut role organizer |
 | `make dlq-list` / `make dlq-replay GROUP=...` | Melihat dan memutar ulang pesan DLQ |
 | `make payment-retry-refund ID=... OPERATOR=... REASON=...` | Melanjutkan refund yang berhenti |
 | `make payment-refund-review ID=... OPERATOR=... REASON=...` | Me-refund pembayaran `review_required` |
 | `make seed` | Mengisi contoh event, hanya untuk lokal |
-| `make test` / `make test-integration` / `make test-e2e` | Pengujian |
+| `make test` / `make test-integration` | Unit test / test integrasi dan E2E |
 | `make lint` / `make vuln` | Lint dan cek kerentanan |
 
 ## 7. Container produksi

@@ -2,7 +2,7 @@
 
 Platform pemesanan tiket event berbasis microservices, dibangun dengan Go, Gin, gRPC, PostgreSQL, Redis, dan Kafka.
 
-> **Status:** Tahap 2, komunikasi. Gateway sudah meneruskan request ke `auth-service` lewat gRPC, tetapi login masih membalas `INTERNAL` karena logikanya baru dibuat di Tahap 3.
+> **Status:** Tahap 3, auth dan user. Register, login, refresh, logout, dan `/users/me` sudah berjalan. Event registrasi sudah disimpan, tetapi baru dikirim ke Kafka di Tahap 4.
 
 ## Prasyarat
 
@@ -17,6 +17,7 @@ Platform pemesanan tiket event berbasis microservices, dibangun dengan Go, Gin, 
 ```bash
 make up          # membuat .env, menyalakan PostgreSQL, Redis, Kafka, dan Mailpit
 make migrate-up  # membuat tabel
+make keys        # membuat kunci JWT lokal, cukup sekali
 make run-auth    # di terminal terpisah
 make run-user    # di terminal terpisah
 make run-gateway # di terminal terpisah, http://127.0.0.1:18080
@@ -39,7 +40,9 @@ Secara bawaan keduanya berjalan di container. Untuk memakai server yang sudah ad
 | `make help` | Menampilkan semua perintah |
 | `make build` | Mengompilasi semua paket |
 | `make test` | Menjalankan unit test dengan race detector |
-| `make test-integration` | Menjalankan test dengan container PostgreSQL sungguhan |
+| `make test-integration` | Menjalankan test integrasi dan E2E dengan container PostgreSQL dan Redis |
+| `make grant-organizer EMAIL=...` | Memberi role organizer, berlaku setelah user refresh atau login lagi. Dibatalkan dengan `make revoke-organizer` |
+| `make keys` | Membuat kunci JWT lokal di `secrets/jwt` |
 | `make migrate-new SERVICE=auth NAME=...` | Membuat berkas migrasi kosong |
 | `make migrate-down SERVICE=auth` | Membatalkan migrasi terakhir |
 | `make reset` | Menghapus semua data lokal project ini |

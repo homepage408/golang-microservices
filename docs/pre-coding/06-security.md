@@ -89,7 +89,8 @@ HS256 tidak dipilih karena gateway harus memegang secret yang sama, sehingga keb
 
 ## 6. Rate limiting
 
-- Token bucket atau sliding window di Redis, dijalankan atomik lewat Lua.
+- Algoritma GCRA (setara token bucket) di Redis, dijalankan atomik lewat Lua. Jatah terisi lagi sedikit demi sedikit, bukan sekaligus di akhir periode.
+- Alamat IPv6 dihitung per /64, karena satu pelanggan biasanya mendapat blok sebesar itu.
 - Key memakai hash email, bukan email asli.
 - Jika Redis mati, gateway memakai limiter lokal di memori. Batasnya menjadi per instance, tetapi endpoint login tidak pernah terbuka tanpa batas.
 

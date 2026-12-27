@@ -1,7 +1,7 @@
 # Tahap 3: Auth dan User
 
 - **Tanggal**: 2026-12-24
-- **Status**: Draft
+- **Status**: Completed
 - **Prasyarat**: Tahap 2, dan tiga keputusan di [README](README.md#keputusan-yang-harus-pasti)
 - **Semua tahap**: [README](README.md)
 
@@ -19,7 +19,7 @@ Rancangan: [04 §4.2](../pre-coding/04-database.md#42-rotasi-refresh-token), [03
 | File | Isi |
 | :--- | :--- |
 | `auth-service/internal/domain/` | `User`, `RefreshToken`, error domain |
-| `auth-service/internal/usecase/` | `register.go`, `login.go`, `refresh.go`, `logout.go`, `account.go`, `ports.go` |
+| `auth-service/internal/usecase/` | `account.go` (register, akun), `session.go` (login, refresh, logout), `ports.go` |
 | `auth-service/internal/repository/` | User, refresh token, transaksi |
 | `auth-service/internal/infrastructure/password/` | Argon2id dengan batas proses bersamaan |
 | `auth-service/cmd/admin/` | Perintah `grant-organizer` dan `revoke-organizer` |
@@ -31,16 +31,16 @@ Rancangan: [04 §4.2](../pre-coding/04-database.md#42-rotasi-refresh-token), [03
 
 ## 3. Langkah
 
-- [ ] **1. Password.** Hash dalam format PHC, verifikasi, pengecekan parameter lama, semaphore yang menghormati context.
-- [ ] **2. Register.** Hash dulu, baru buka transaksi. Email ganda dikenali dari nama constraint `users_email_lower_key`. Baris outbox `user.registered` sudah ditulis di sini dan akan terkirim setelah Tahap 4.
-- [ ] **3. JWT.** `make keys` membuat kunci lokal. Pemverifikasi menerima kunci aktif dan sebelumnya.
-- [ ] **4. Login.** Hash tiruan saat user tidak ada, dan pesan yang sama untuk semua kegagalan.
-- [ ] **5. Rotasi dan reuse.** Usecase mengembalikan hasil dari dalam transaksi, lalu mengubahnya menjadi error **setelah** commit.
-- [ ] **6. Logout.** Mencabut satu family, idempoten.
-- [ ] **7. Cookie, Origin, CORS.** Satu fungsi membuat dan menghapus cookie, supaya `Path` dan atribut lainnya selalu sama.
-- [ ] **8. Rate limit.** Script Lua atomik. Jika Redis gagal, pindah ke limiter lokal dengan ukuran map yang dibatasi.
-- [ ] **9. `GetAccount` dan `GetMe`.** Cache → DB → fallback ke auth-service.
-- [ ] **10. Role.** Middleware role di gateway, pemeriksaan ulang di service, dan perintah admin yang mencatat log audit.
+- [x] **1. Password.** Hash dalam format PHC, verifikasi, pengecekan parameter lama, semaphore yang menghormati context.
+- [x] **2. Register.** Hash dulu, baru buka transaksi. Email ganda dikenali dari nama constraint `users_email_lower_key`. Baris outbox `user.registered` sudah ditulis di sini dan akan terkirim setelah Tahap 4.
+- [x] **3. JWT.** `make keys` membuat kunci lokal. Pemverifikasi menerima kunci aktif dan sebelumnya.
+- [x] **4. Login.** Hash tiruan saat user tidak ada, dan pesan yang sama untuk semua kegagalan.
+- [x] **5. Rotasi dan reuse.** Usecase mengembalikan hasil dari dalam transaksi, lalu mengubahnya menjadi error **setelah** commit.
+- [x] **6. Logout.** Mencabut satu family, idempoten.
+- [x] **7. Cookie, Origin, CORS.** Satu fungsi membuat dan menghapus cookie, supaya `Path` dan atribut lainnya selalu sama.
+- [x] **8. Rate limit.** Script Lua atomik. Jika Redis gagal, pindah ke limiter lokal dengan ukuran map yang dibatasi.
+- [x] **9. `GetAccount` dan `GetMe`.** Cache → DB → fallback ke auth-service.
+- [x] **10. Role.** Middleware role di gateway, pemeriksaan ulang di service, dan perintah admin yang mencatat log audit.
 
 ## 4. Pola transaksi rotasi
 
@@ -79,10 +79,18 @@ Mengembalikan error domain dari dalam `tx.Do` akan membatalkan pencabutan family
 
 ## Selesai jika
 
-- [ ] Semua kriteria Milestone 3 di PRD lulus lewat E2E
-- [ ] `/users/me` berhasil tepat setelah register, padahal Kafka belum dipakai
+- [x] Semua kriteria Milestone 3 di PRD lulus lewat E2E
+- [x] `/users/me` berhasil tepat setelah register, padahal Kafka belum dipakai
 
 ## Risiko
 
 - **Tahap ini paling sensitif.** Setelah selesai, jalankan `/cybersecurity diff` sebelum merge.
 - **Argon2id membuat test lambat.** Pakai parameter ringan di unit test, dan parameter asli di satu test integrasi.
+
+## Penyimpangan
+
+- **Validasi tanpa library.** Aturannya hanya email, nama, dan password, jadi ditulis langsung di `domain`.
+- **E2E ikut `make test-integration`.** Test di `test/e2e` menjalankan ketiga program asli dengan Kafka mati.
+- **Logout saat auth-service mati membalas `503`** dan mempertahankan cookie, supaya user tidak mengira sesinya sudah berakhir.
+- **Pembersihan token lama dan baris outbox** dikerjakan di Tahap 4 bersama job lain.
+- **Belum dijalankan:** `/cybersecurity diff` dan `/QA`, yang hanya bisa dimulai oleh pemilik project.

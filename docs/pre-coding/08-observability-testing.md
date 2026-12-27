@@ -39,7 +39,7 @@ Metrik bisnis: pesanan dibuat, dikonfirmasi, dan kedaluwarsa; waktu dari pembaya
 | Unit | `testing` + fake buatan sendiri | Usecase, JWT, validasi, pemetaan error |
 | Integrasi | `testcontainers-go` | Repository, transaksi, Redis, Kafka |
 | Kontrak | `buf lint`, `buf breaking` | File proto |
-| E2E | Stack Compose + HTTP client | Kriteria penerimaan PRD |
+| E2E | Program asli, container PostgreSQL dan Redis, HTTP client | Kriteria penerimaan PRD |
 
 Semua test dijalankan dengan `-race`.
 

@@ -42,7 +42,7 @@ Versi dicek pada 24 Desember 2026 dari Go module proxy, go.dev, endoflife.date, 
 | Kafka | `IBM/sarama` | v1.62.0 | Salah satu dari dua opsi PRD; rilisnya lebih baru daripada `segmentio/kafka-go` (v0.4.51) |
 | JWT | `golang-jwt/jwt/v5` | v5.4.0 | RS256, validasi claim |
 | Password | `golang.org/x/crypto/argon2` | v0.62.0 | Argon2id |
-| Validasi | `go-playground/validator/v10` | v10.30.6 | Sesuai PRD |
+| Validasi | Ditulis di `internal/domain` tiap service | – | Aturannya sedikit, jadi `go-playground/validator` dari PRD tidak dipakai |
 | Config | `caarlos0/env/v11` | v11.4.2 | Hanya butuh environment variable, jadi Viper berlebihan |
 | Email | `net/smtp` | Bawaan Go | Di belakang interface `Mailer` agar mudah diganti |
 | UUID | `google/uuid` | v1.6.0 | UUIDv7 di sisi aplikasi |
