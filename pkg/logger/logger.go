@@ -2,9 +2,12 @@
 package logger
 
 import (
+	"context"
 	"io"
 	"log/slog"
 	"strings"
+
+	"github.com/homepage408/golang-microservices/pkg/requestid"
 )
 
 const redacted = "[REDACTED]"
@@ -27,13 +30,13 @@ var sensitiveKeys = map[string]struct{}{
 }
 
 // New returns a JSON logger that adds the service and environment to every
-// record.
+// record, and the request ID to records logged with a request context.
 func New(w io.Writer, level slog.Leveler, service, env string) *slog.Logger {
 	handler := slog.NewJSONHandler(w, &slog.HandlerOptions{
 		Level:       level,
 		ReplaceAttr: redact,
 	})
-	return slog.New(handler).With("service", service, "env", env)
+	return slog.New(contextHandler{handler}).With("service", service, "env", env)
 }
 
 func redact(_ []string, a slog.Attr) slog.Attr {
@@ -41,4 +44,23 @@ func redact(_ []string, a slog.Attr) slog.Attr {
 		return slog.String(a.Key, redacted)
 	}
 	return a
+}
+
+// contextHandler adds the request ID found in the context.
+type contextHandler struct{ slog.Handler }
+
+func (h contextHandler) Handle(ctx context.Context, r slog.Record) error {
+	if id := requestid.FromContext(ctx); id != "" {
+		r = r.Clone()
+		r.AddAttrs(slog.String("request_id", id))
+	}
+	return h.Handler.Handle(ctx, r)
+}
+
+func (h contextHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
+	return contextHandler{h.Handler.WithAttrs(attrs)}
+}
+
+func (h contextHandler) WithGroup(name string) slog.Handler {
+	return contextHandler{h.Handler.WithGroup(name)}
 }
