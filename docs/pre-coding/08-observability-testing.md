@@ -92,7 +92,19 @@ Setelah setiap test yang menyentuh stok, query pemeriksaan stok harus kosong.
 
 ## 7. Uji beban
 
-Dilakukan setelah alur pemesanan selesai: banyak pembeli memperebutkan satu kategori tiket. Yang diukur adalah pemesanan per detik, p95, dan pemakaian pool. Hasilnya menentukan apakah antrean virtual diperlukan.
+Dilakukan setelah alur pemesanan selesai: banyak pembeli memperebutkan satu kategori tiket. Yang diukur adalah pemesanan per detik, p95, dan pemakaian pool. Hasilnya menentukan apakah antrean virtual diperlukan. Jalankan dengan `make load`.
+
+**Hasil 2026-12-27** di satu laptop (8 inti, PostgreSQL di container), lewat gRPC tanpa gateway: 10.000 pembeli, 5.000 tiket dari satu kategori, 200 request bersamaan.
+
+| Pool | Pesanan/detik | p50 | p95 | p99 | Ditolak karena habis, p95 | Menunggu lock |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| 10 | 282 | 682 ms | 840 ms | 903 ms | 145 ms | 6,7 dari 10 |
+| 25 | 245 | 763 ms | 1.044 ms | 1.226 ms | 329 ms | 18,9 dari 25 |
+
+- Stok tidak pernah terlampaui dan tidak ada request yang gagal karena sebab lain.
+- Pembatasnya adalah lock pada satu baris stok, jadi **menambah koneksi tidak mempercepat**. Default 10 dipertahankan.
+- **Keputusan: antrean virtual belum diperlukan.** Dengan sekitar 280 pesanan per detik, 5.000 tiket habis dalam 18 detik.
+- Batas yang perlu diingat: waktu tunggu tumbuh sebanding dengan jumlah request bersamaan. Pada kecepatan ini, sekitar 1.400 request yang menunggu sekaligus untuk satu kategori sudah menyentuh batas 5 detik dan mendapat `504`. Ini perhitungan, bukan hasil uji. Tinjau lagi jika penjualan sebesar itu diharapkan, dan ukur ulang di server produksi.
 
 ## 8. Pipeline CI
 

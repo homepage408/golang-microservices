@@ -9,6 +9,7 @@ import (
 	"google.golang.org/grpc"
 
 	authv1 "github.com/homepage408/golang-microservices/gen/auth/v1"
+	bookingv1 "github.com/homepage408/golang-microservices/gen/booking/v1"
 	eventv1 "github.com/homepage408/golang-microservices/gen/event/v1"
 	userv1 "github.com/homepage408/golang-microservices/gen/user/v1"
 	"github.com/homepage408/golang-microservices/pkg/jwtx"
@@ -50,7 +51,15 @@ func Build(cfg config.Config, log *slog.Logger, m *lifecycle.Manager) error {
 	}
 	m.OnClose("event client", func(context.Context) error { return eventConn.Close() })
 
-	readiness := http.NewReadiness(map[string]grpc.ClientConnInterface{"auth": authConn, "user": userConn, "event": eventConn})
+	bookingConn, err := client.NewBooking(cfg.BookingAddr, cfg.TLS)
+	if err != nil {
+		return err
+	}
+	m.OnClose("booking client", func(context.Context) error { return bookingConn.Close() })
+
+	readiness := http.NewReadiness(map[string]grpc.ClientConnInterface{
+		"auth": authConn, "user": userConn, "event": eventConn, "booking": bookingConn,
+	})
 	router, err := http.NewRouter(http.Options{
 		Log:            log,
 		AllowedOrigins: cfg.AllowedOrigins,
@@ -58,6 +67,7 @@ func Build(cfg config.Config, log *slog.Logger, m *lifecycle.Manager) error {
 		Auth:           authv1.NewAuthServiceClient(authConn),
 		User:           userv1.NewUserServiceClient(userConn),
 		Event:          eventv1.NewEventServiceClient(eventConn),
+		Booking:        bookingv1.NewBookingServiceClient(bookingConn),
 		Verifier:       verifier,
 		Limiter:        ratelimit.New(redis, log),
 		Cookies: http.CookieOptions{

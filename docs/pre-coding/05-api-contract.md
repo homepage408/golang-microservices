@@ -150,7 +150,9 @@ Set-Cookie: refresh_token=<acak>; Path=/api/v1/auth; HttpOnly; Secure; SameSite=
 
 **Mempublikasikan** tanpa body. Setelah itu event, harga, dan kuota **tidak bisa diubah lagi**, jadi client perlu meminta konfirmasi. Jika syaratnya belum terpenuhi, `409 EVENT_NOT_PUBLISHABLE` menyebutkan alasannya di `details`.
 
-**Membuat pesanan** wajib menyertakan header `Idempotency-Key` (16–100 karakter, disarankan UUID). Client memakai key yang sama saat mengulang request yang gagal di jaringan.
+**Ketersediaan** mengembalikan sisa tiket per jenis: `{ "data": { "event_id": "0193...", "ticket_types": [{ "ticket_type_id": "0193...", "remaining": 37 }] } }`. Beberapa saat setelah publikasi jawabannya bisa `404`, karena stoknya belum sampai di booking-service. Client menganggapnya "belum tersedia".
+
+**Membuat pesanan** wajib menyertakan header `Idempotency-Key` (16–100 karakter ASCII tanpa spasi, disarankan UUID). Client memakai key yang sama saat mengulang request yang gagal di jaringan.
 
 ```json
 { "event_id": "0193...", "items": [{ "ticket_type_id": "0193...", "quantity": 2 }] }
@@ -174,6 +176,8 @@ Set-Cookie: refresh_token=<acak>; Path=/api/v1/auth; HttpOnly; Secure; SameSite=
 
 - Satu pesanan hanya untuk satu event, total maksimal 4 tiket, dan jenis tiket tidak boleh berulang.
 - Harga tidak diterima dari client.
+- Mengulang request dengan key yang sama selalu mengembalikan pesanan pertama, walaupun pesanan itu sudah dibatalkan atau kedaluwarsa. Untuk memesan lagi, client memakai key baru.
+- Daftar pesanan (`GET /bookings`) berisi `bookings` dan `next_cursor`, tanpa `tickets`. Kode tiket hanya muncul di detail.
 - `tickets` terisi setelah status `confirmed`. Client memantau lewat `GET /bookings/{id}`.
 
 **Membayar:** `POST /bookings/{id}/payments` tanpa body. Jika sudah ada pembayaran `pending`, pembayaran itu yang dikembalikan.

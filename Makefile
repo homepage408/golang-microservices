@@ -35,6 +35,10 @@ test: ## Run unit tests with the race detector
 test-integration: ## Run integration and E2E tests, needs Docker
 	go test -race -count=1 -tags integration ./test/... ./services/... ./pkg/...
 
+.PHONY: load
+load: ## Measure how fast one popular ticket type sells, needs Docker
+	go test -count=1 -v -tags load ./test/load
+
 .PHONY: lint
 lint: ## Check formatting, code quality and dependency rules
 	$(GOLANGCI_LINT) run ./...
@@ -133,8 +137,8 @@ migrate-new: ## Create empty migration files, needs SERVICE and NAME
 
 # --- Services -----------------------------------------------------------------
 
-.PHONY: run-auth run-user run-event
-run-auth run-user run-event: run-%: ## Run a service on the host, for example run-auth
+.PHONY: run-auth run-user run-event run-booking
+run-auth run-user run-event run-booking: run-%: ## Run a service on the host, for example run-auth
 	@mkdir -p bin && go build -ldflags "$(LDFLAGS)" -o bin/$*-service ./services/$*-service/cmd
 	@exec scripts/with-env.sh $* app bin/$*-service
 

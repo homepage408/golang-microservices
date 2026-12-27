@@ -66,7 +66,7 @@ func start(t *testing.T, kafkaAddr string) *platform {
 	for name, path := range map[string]string{
 		"auth-service": "./services/auth-service/cmd", "admin": "./services/auth-service/cmd/admin",
 		"user-service": "./services/user-service/cmd", "event-service": "./services/event-service/cmd",
-		"gateway": "./services/gateway/cmd",
+		"booking-service": "./services/booking-service/cmd", "gateway": "./services/gateway/cmd",
 	} {
 		build := exec.CommandContext(t.Context(), "go", "build", "-o", filepath.Join(p.bin, name), path) //nolint:gosec // fixed arguments
 		build.Dir = testkit.RepoRoot()
@@ -76,12 +76,13 @@ func start(t *testing.T, kafkaAddr string) *platform {
 	}
 	pg := testkit.StartPostgres(t)
 	p.pg, p.redis = pg, testkit.StartRedis(t)
-	pg.Migrate(t, "auth")
-	pg.Migrate(t, "user")
-	pg.Migrate(t, "event")
+	for _, service := range []string{"auth", "user", "event", "booking"} {
+		pg.Migrate(t, service)
+	}
 
 	private, public := testkit.NewJWTKey(t)
-	authAddr, userAddr, eventAddr, httpAddr := testkit.FreeAddr(t), testkit.FreeAddr(t), testkit.FreeAddr(t), testkit.FreeAddr(t)
+	authAddr, userAddr, eventAddr := testkit.FreeAddr(t), testkit.FreeAddr(t), testkit.FreeAddr(t)
+	bookingAddr, httpAddr := testkit.FreeAddr(t), testkit.FreeAddr(t)
 	p.url = "http://" + httpAddr
 
 	common := []string{
@@ -90,6 +91,7 @@ func start(t *testing.T, kafkaAddr string) *platform {
 		"KAFKA_BROKERS=" + kafkaAddr, "KAFKA_TLS=false",
 		"JWT_ISSUER=e2e", "JWT_AUDIENCE=e2e", "JWT_KEY_ID=k1",
 		"AUTH_GRPC_ADDR=" + authAddr, "USER_GRPC_ADDR=" + userAddr, "EVENT_GRPC_ADDR=" + eventAddr,
+		"BOOKING_GRPC_ADDR=" + bookingAddr, "BOOKING_EXPIRY_INTERVAL=1s",
 	}
 	env := func(extra ...string) []string { return append(append([]string{}, common...), extra...) }
 	db := func(service string) []string {
@@ -103,6 +105,7 @@ func start(t *testing.T, kafkaAddr string) *platform {
 	p.run(t, "auth-service", p.authEnv)
 	p.run(t, "user-service", env(append(db("user"), "GRPC_ADDR="+userAddr)...))
 	p.run(t, "event-service", env(append(db("event"), "GRPC_ADDR="+eventAddr)...))
+	p.run(t, "booking-service", env(append(db("booking"), "GRPC_ADDR="+bookingAddr)...))
 	p.run(t, "gateway", env("HTTP_ADDR="+httpAddr, "JWT_PUBLIC_KEY_BASE64="+public, "COOKIE_SECURE=false",
 		"CORS_ALLOWED_ORIGINS="+frontend, "TRUSTED_PROXIES=127.0.0.1"))
 
@@ -121,7 +124,7 @@ func start(t *testing.T, kafkaAddr string) *platform {
 			err = json.NewDecoder(resp.Body).Decode(&ready)
 			_ = resp.Body.Close()
 			up := ready.Data.Services
-			if err == nil && len(up) == 3 && !slices.Contains(slices.Collect(maps.Values(up)), "down") {
+			if err == nil && len(up) == 4 && !slices.Contains(slices.Collect(maps.Values(up)), "down") {
 				return p
 			}
 		}
@@ -158,6 +161,7 @@ type browser struct {
 	ip     string
 	origin string
 	access string
+	key    string // Idempotency-Key, sent when it is not empty
 }
 
 func (p *platform) browser(t *testing.T, ip string) *browser {
@@ -191,6 +195,9 @@ func (b *browser) send(t *testing.T, method, path, body string) reply {
 	}
 	if b.access != "" {
 		req.Header.Set("Authorization", "Bearer "+b.access)
+	}
+	if b.key != "" {
+		req.Header.Set("Idempotency-Key", b.key)
 	}
 	resp, err := b.client.Do(req)
 	if err != nil {

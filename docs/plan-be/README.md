@@ -10,7 +10,7 @@ Rincian kerja dari [09 — Rencana implementasi](../pre-coding/09-rencana-implem
 | 3 | [Auth dan user](2026-12-24-tahap-3-auth-user.md) | 3 | L | Completed |
 | 4 | [Outbox dan Kafka](2026-12-24-tahap-4-outbox-kafka.md) | 4 | M | Completed |
 | 5 | [event-service](2026-12-24-tahap-5-event-service.md) | 5 | M | Completed |
-| 6 | [booking-service](2026-12-24-tahap-6-booking-service.md) | 6 | L | Draft |
+| 6 | [booking-service](2026-12-24-tahap-6-booking-service.md) | 6 | L | Completed |
 | 7 | [payment-service](2026-12-24-tahap-7-payment-service.md) | 7 | L | Draft |
 | 8 | [notification-service](2026-12-24-tahap-8-notification-service.md) | 8 | S | Draft |
 | 9 | [Siap dipakai](2026-12-24-tahap-9-siap-dipakai.md) | Semua | M | Draft |
@@ -69,5 +69,5 @@ Penyimpangan dari rencana dicatat di berkas rencana tahap tersebut, di bagian **
 | Frontend dan API satu *site* | Sebelum Tahap 3 | Ya |
 | Organizer diangkat lewat perintah admin | Sebelum Tahap 3 | Ya |
 | **Kuota per kategori atau nomor kursi** | Selesai, 2026-12-27 | Kuota per kategori |
-| Lama stok ditahan dan batas tiket | Sebelum Tahap 6 | 10 menit, 4 tiket |
+| Lama stok ditahan dan batas tiket | Selesai, 2026-12-27 | 10 menit, 4 tiket |
 | Lokasi produksi | Sebelum Tahap 9 | Belum ada |

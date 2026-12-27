@@ -79,7 +79,11 @@ func TestOrganizer(t *testing.T) {
 	t.Parallel()
 	kafka := testkit.NewKafka(t)
 	kafka.Start(t)
-	kafka.CreateTopics(t, events.Topics()...)
+	topics := events.Topics()
+	for _, group := range events.Groups() {
+		topics = append(topics, events.RetryTopic(group), events.DeadLetterTopic(group))
+	}
+	kafka.CreateTopics(t, topics...)
 	p := start(t, kafka.Config.Brokers[0])
 	owner := p.organizer(t, "198.51.100.20", "eo-a@example.com")
 	rival := p.organizer(t, "198.51.100.21", "eo-b@example.com")
@@ -158,4 +162,78 @@ func TestOrganizer(t *testing.T) {
 		tt.GetCurrency() != "IDR" || tt.GetQuota() != 100 || tt.GetSalesEndAt().AsTime() != begin.Add(-time.Hour) {
 		t.Errorf("ticket type = %v", tt)
 	}
+	testBooking(t, p, kafka, user, rival, id, payload.GetTicketTypes()[0].GetTicketTypeId())
+}
+
+// testBooking covers milestone 6 with the event of TestOrganizer, which has 100
+// tickets for 250000 each.
+func testBooking(t *testing.T, p *platform, kafka *testkit.Kafka, buyer, other *browser, eventID, typeID string) {
+	t.Helper()
+	remaining := func() float64 {
+		r := buyer.send(t, "GET", "/events/"+eventID+"/availability", "")
+		types, _ := r.Data["ticket_types"].([]any)
+		if len(types) != 1 {
+			return -1
+		}
+		n, _ := types[0].(map[string]any)["remaining"].(float64)
+		return n
+	}
+	wait := func(want float64) {
+		t.Helper()
+		// Slower than the limit of 60 requests per minute would allow for long.
+		for deadline := time.Now().Add(30 * time.Second); remaining() != want; time.Sleep(time.Second) {
+			if time.Now().After(deadline) {
+				t.Fatalf("%v tickets remain, want %v\n%s", remaining(), want, p.logs)
+			}
+		}
+	}
+	wait(100)
+
+	order := func(quantity int, extra string) string {
+		return fmt.Sprintf(`{"event_id":%q,"items":[{"ticket_type_id":%q,"quantity":%d%s}]}`, eventID, typeID, quantity, extra)
+	}
+	buyer.expect(t, "POST", "/bookings", order(2, ""), 400, "VALIDATION_FAILED") // no key
+	buyer.key = "pesanan-pertama-1"
+	buyer.expect(t, "POST", "/bookings", order(2, `,"price":1`), 400, "VALIDATION_FAILED")
+	buyer.expect(t, "POST", "/bookings", order(5, ""), 400, "VALIDATION_FAILED")
+	first := buyer.expect(t, "POST", "/bookings", order(2, ""), 201, "").Data
+	id, _ := first["booking_id"].(string)
+	if id == "" || first["status"] != "pending_payment" || first["total_amount"] != 500_000.0 || first["event_title"] != "Konser Jazz Akbar" {
+		t.Fatalf("booking = %v", first)
+	}
+	if again := buyer.expect(t, "POST", "/bookings", order(2, ""), 201, "").Data; again["booking_id"] != id {
+		t.Errorf("the same request made another booking: %v", again)
+	}
+	buyer.expect(t, "POST", "/bookings", order(1, ""), 409, "IDEMPOTENCY_KEY_REUSED")
+	buyer.key = "pesanan-kedua-22"
+	buyer.expect(t, "POST", "/bookings", order(1, ""), 409, "PENDING_BOOKING_EXISTS")
+	wait(98)
+
+	path := "/bookings/" + id
+	other.expect(t, "GET", path, "", 404, "NOT_FOUND")
+	other.expect(t, "POST", path+"/cancel", "", 404, "NOT_FOUND")
+	p.browser(t, "198.51.100.24").expect(t, "GET", path, "", 401, "INVALID_ACCESS_TOKEN")
+	if r := other.expect(t, "GET", "/bookings", "", 200, ""); len(r.Data["bookings"].([]any)) != 0 {
+		t.Errorf("another user sees %v", r.Data)
+	}
+	if r := buyer.expect(t, "POST", path+"/cancel", "", 200, ""); r.Data["status"] != "cancelled" {
+		t.Errorf("cancelled = %v", r.Data)
+	}
+	buyer.expect(t, "POST", path+"/cancel", "", 409, "BOOKING_NOT_CANCELLABLE")
+	wait(100)
+
+	unpaid := buyer.expect(t, "POST", "/bookings", order(4, ""), 201, "").Data["booking_id"].(string)
+	wait(96)
+	if _, err := p.pg.Open(t, "booking").Exec(t.Context(), `UPDATE bookings SET expires_at = now() WHERE id = $1`, unpaid); err != nil {
+		t.Fatal(err)
+	}
+	wait(100)
+	if r := buyer.expect(t, "GET", "/bookings/"+unpaid, "", 200, ""); r.Data["status"] != "expired" {
+		t.Errorf("unpaid booking = %v", r.Data)
+	}
+	if m := next(t, kafka, events.BookingExpired); string(m.Key) != unpaid {
+		t.Errorf("message = %s: %s", m.Key, m.Value)
+	}
+	buyer.key = "pesanan-ketiga-3"
+	buyer.expect(t, "POST", "/bookings", order(4, ""), 201, "")
 }

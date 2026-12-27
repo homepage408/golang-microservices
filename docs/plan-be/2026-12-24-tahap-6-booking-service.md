@@ -1,7 +1,7 @@
 # Tahap 6: booking-service
 
 - **Tanggal**: 2026-12-24
-- **Status**: Draft
+- **Status**: Completed (2026-12-27)
 - **Prasyarat**: Tahap 5
 - **Semua tahap**: [README](README.md)
 
@@ -28,15 +28,15 @@ Rancangan: [04 §9 dan §12](../pre-coding/04-database.md#12-transaksi-tiket), [
 
 ## 3. Langkah
 
-- [ ] **1. Rangka, migrasi, dan consumer stok.** Semua jenis tiket satu event dimasukkan dalam satu transaksi.
-- [ ] **2. Ketersediaan.** `GetAvailability` membaca langsung dari DB.
-- [ ] **3. Membuat pesanan.** Lihat urutan di bawah.
-- [ ] **4. Melihat pesanan.** Query selalu memuat `user_id`.
-- [ ] **5. Pembatalan.** Update bersyarat, lalu lepas stok.
-- [ ] **6. Kedaluwarsa.** Satu pesanan per transaksi, diulang sampai habis, lalu tunggu interval berikutnya.
-- [ ] **7. Pemeriksaan stok.** Query dari dokumen database sebagai helper test dan job berkala yang mencatat error jika ada selisih.
-- [ ] **8. Jejak audit.** Fungsi perubahan status di repository selalu menulis `booking_transitions`, sehingga tidak bisa terlewat. Migrasi mencabut hak `UPDATE` dan `DELETE` pada tabel itu.
-- [ ] **9. Uji beban.** Catat hasilnya di dokumen.
+- [x] **1. Rangka, migrasi, dan consumer stok.** Semua jenis tiket satu event dimasukkan dalam satu transaksi.
+- [x] **2. Ketersediaan.** `GetAvailability` membaca langsung dari DB.
+- [x] **3. Membuat pesanan.** Lihat urutan di bawah.
+- [x] **4. Melihat pesanan.** Query selalu memuat `user_id`.
+- [x] **5. Pembatalan.** Update bersyarat, lalu lepas stok.
+- [x] **6. Kedaluwarsa.** Satu pesanan per transaksi, diulang sampai habis, lalu tunggu interval berikutnya.
+- [x] **7. Pemeriksaan stok.** Query dari dokumen database sebagai helper test dan job berkala yang mencatat error jika ada selisih.
+- [x] **8. Jejak audit.** Fungsi perubahan status di repository selalu menulis `booking_transitions`, sehingga tidak bisa terlewat. Migrasi mencabut hak `UPDATE` dan `DELETE` pada tabel itu.
+- [x] **9. Uji beban.** Catat hasilnya di dokumen.
 
 ## 4. Urutan membuat pesanan
 
@@ -71,10 +71,20 @@ Rancangan: [04 §9 dan §12](../pre-coding/04-database.md#12-transaksi-tiket), [
 
 ## Selesai jika
 
-- [ ] Kriteria Milestone 6 di PRD lulus
-- [ ] Hasil uji beban tercatat, dan sudah diputuskan apakah antrean virtual diperlukan
+- [x] Kriteria Milestone 6 di PRD lulus
+- [x] Hasil uji beban tercatat, dan sudah diputuskan apakah antrean virtual diperlukan
 
 ## Risiko
 
 - **Semua pembeli mengantre di satu baris stok.** Jaga transaksi tetap pendek: tidak ada panggilan jaringan di dalamnya.
 - **Test bersamaan bisa lolos karena kebetulan.** Jalankan berulang di CI, misalnya `-count=5`.
+
+## Penyimpangan
+
+- **Request yang pasti gagal ditolak lebih awal.** Saat membaca harga, sisa stok ikut dibaca, sehingga pembeli yang terlambat tidak ikut mengantre di lock. Penentu akhirnya tetap update bersyarat.
+- **Semua kegagalan memeriksa key sekali lagi**, bukan hanya pelanggaran `bookings_one_pending_idx`. Request ulang juga bisa kalah karena request pertama mengambil tiket terakhir.
+- **Stok, item, dan audit dikirim dalam satu batch** supaya lock stok dipegang sesingkat mungkin.
+- **Satu pesanan yang rusak tidak menghentikan kedaluwarsa.** Pesanan itu dilewati dan dicatat sebagai error, lalu dicoba lagi pada putaran berikutnya.
+- **`GetPayableBooking` sudah dibuat** karena bagian dari kontrak; pemakainya baru ada di Tahap 7.
+- **Use case ada di `bookings.go`**, dan job memakai `pkg/jobs`, jadi folder `delivery/job` tidak dibuat.
+- **Pemeriksaan stok** berjalan tiap 5 menit dan membaca seluruh pesanan. Kalau tabelnya sudah besar, batasi ke event yang masih dijual.

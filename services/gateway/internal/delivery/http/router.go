@@ -9,6 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	authv1 "github.com/homepage408/golang-microservices/gen/auth/v1"
+	bookingv1 "github.com/homepage408/golang-microservices/gen/booking/v1"
 	eventv1 "github.com/homepage408/golang-microservices/gen/event/v1"
 	userv1 "github.com/homepage408/golang-microservices/gen/user/v1"
 	"github.com/homepage408/golang-microservices/pkg/apperror"
@@ -29,6 +30,7 @@ type Options struct {
 	Auth           authv1.AuthServiceClient
 	User           userv1.UserServiceClient
 	Event          eventv1.EventServiceClient
+	Booking        bookingv1.BookingServiceClient
 	Verifier       *jwtx.Verifier
 	Limiter        *ratelimit.Limiter
 	Cookies        CookieOptions
@@ -75,6 +77,14 @@ func NewRouter(opts Options) (*gin.Engine, error) {
 	eventRoutes := r.Group("/api/v1/events")
 	eventRoutes.GET("", limit.perIP("event-list", 60, time.Minute), event.list)
 	eventRoutes.GET("/:id", limit.perIP("event-get", 60, time.Minute), event.get)
+
+	booking := bookingHandler{client: opts.Booking}
+	eventRoutes.GET("/:id/availability", limit.perIP("availability", 60, time.Minute), noStore, booking.availability)
+	bookingRoutes := r.Group("/api/v1/bookings", noStore, requireUser(opts.Verifier))
+	bookingRoutes.POST("", limit.perUser("booking-create", 10, time.Minute), booking.create)
+	bookingRoutes.GET("", limit.perUser("booking-list", 60, time.Minute), booking.list)
+	bookingRoutes.GET("/:id", limit.perUser("booking-get", 60, time.Minute), booking.get)
+	bookingRoutes.POST("/:id/cancel", limit.perUser("booking-cancel", 10, time.Minute), booking.cancel)
 
 	organizer := organizerHandler{client: opts.Event}
 	organizerRoutes := r.Group("/api/v1/organizer/events", noStore, requireUser(opts.Verifier), requireRole("organizer"))

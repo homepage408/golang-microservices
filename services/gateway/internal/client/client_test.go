@@ -11,6 +11,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	authv1 "github.com/homepage408/golang-microservices/gen/auth/v1"
+	bookingv1 "github.com/homepage408/golang-microservices/gen/booking/v1"
 	eventv1 "github.com/homepage408/golang-microservices/gen/event/v1"
 	userv1 "github.com/homepage408/golang-microservices/gen/user/v1"
 	"github.com/homepage408/golang-microservices/pkg/apperror"
@@ -29,6 +30,7 @@ func startUnavailable(t *testing.T) (addr string, attempts *atomic.Int32) {
 	authv1.RegisterAuthServiceServer(server, authv1.UnimplementedAuthServiceServer{})
 	userv1.RegisterUserServiceServer(server, userv1.UnimplementedUserServiceServer{})
 	eventv1.RegisterEventServiceServer(server, eventv1.UnimplementedEventServiceServer{})
+	bookingv1.RegisterBookingServiceServer(server, bookingv1.UnimplementedBookingServiceServer{})
 	lis, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -58,6 +60,12 @@ func TestOnlyReadsAreRetried(t *testing.T) {
 	t.Cleanup(func() { _ = eventConn.Close() })
 	auth, user := authv1.NewAuthServiceClient(authConn), userv1.NewUserServiceClient(userConn)
 	event := eventv1.NewEventServiceClient(eventConn)
+	bookingConn, err := NewBooking(addr, grpcx.TLSConfig{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = bookingConn.Close() })
+	booking := bookingv1.NewBookingServiceClient(bookingConn)
 
 	ctx := t.Context()
 	for _, tt := range []struct {
@@ -77,6 +85,11 @@ func TestOnlyReadsAreRetried(t *testing.T) {
 		{"UpdateEvent", func() error { _, err := event.UpdateEvent(ctx, &eventv1.UpdateEventRequest{}); return err }, 1},
 		{"SetTicketTypes", func() error { _, err := event.SetTicketTypes(ctx, &eventv1.SetTicketTypesRequest{}); return err }, 1},
 		{"PublishEvent", func() error { _, err := event.PublishEvent(ctx, &eventv1.PublishEventRequest{}); return err }, 1},
+		{"GetAvailability", func() error { _, err := booking.GetAvailability(ctx, &bookingv1.GetAvailabilityRequest{}); return err }, 3},
+		{"ListBookings", func() error { _, err := booking.ListBookings(ctx, &bookingv1.ListBookingsRequest{}); return err }, 3},
+		{"GetBooking", func() error { _, err := booking.GetBooking(ctx, &bookingv1.GetBookingRequest{}); return err }, 3},
+		{"CreateBooking", func() error { _, err := booking.CreateBooking(ctx, &bookingv1.CreateBookingRequest{}); return err }, 1},
+		{"CancelBooking", func() error { _, err := booking.CancelBooking(ctx, &bookingv1.CancelBookingRequest{}); return err }, 1},
 	} {
 		attempts.Store(0)
 		if got := apperror.From(tt.call()).Code; got != apperror.ServiceUnavailable {

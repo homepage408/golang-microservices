@@ -2,7 +2,7 @@
 
 Platform pemesanan tiket event berbasis microservices, dibangun dengan Go, Gin, gRPC, PostgreSQL, Redis, dan Kafka.
 
-> **Status:** Tahap 5, event-service. Organizer bisa membuat event dengan beberapa jenis tiket lalu mempublikasikannya, dan publik bisa mencari serta melihatnya. Berikutnya booking-service.
+> **Status:** Tahap 6, booking-service. User bisa memesan sampai 4 tiket, stok ditahan 10 menit, dan pesanan yang tidak dibayar melepas stoknya sendiri. Berikutnya payment-service.
 
 ## Prasyarat
 
@@ -21,6 +21,7 @@ make keys        # membuat kunci JWT lokal, cukup sekali
 make run-auth    # di terminal terpisah
 make run-user    # di terminal terpisah
 make run-event   # di terminal terpisah
+make run-booking # di terminal terpisah
 make run-gateway # di terminal terpisah, http://127.0.0.1:18080
 ```
 
@@ -44,6 +45,7 @@ Secara bawaan keduanya berjalan di container. Untuk memakai server yang sudah ad
 | `make build` | Mengompilasi semua paket |
 | `make test` | Menjalankan unit test dengan race detector |
 | `make test-integration` | Menjalankan test integrasi dan E2E dengan container PostgreSQL, Redis, dan Kafka |
+| `make load` | Mengukur kecepatan penjualan satu kategori tiket yang diperebutkan |
 | `make dlq-list [GROUP=...]` | Menghitung pesan yang gagal diproses, atau menampilkan rinciannya untuk satu consumer group |
 | `make dlq-replay GROUP=...` | Mengirim ulang pesan gagal ke consumer group itu, setelah penyebabnya diperbaiki |
 | `make grant-organizer EMAIL=...` | Memberi role organizer setelah konfirmasi, berlaku setelah user refresh atau login lagi. Dibatalkan dengan `make revoke-organizer` |

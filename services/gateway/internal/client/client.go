@@ -7,6 +7,7 @@ import (
 	"google.golang.org/grpc"
 
 	authv1 "github.com/homepage408/golang-microservices/gen/auth/v1"
+	bookingv1 "github.com/homepage408/golang-microservices/gen/booking/v1"
 	eventv1 "github.com/homepage408/golang-microservices/gen/event/v1"
 	userv1 "github.com/homepage408/golang-microservices/gen/user/v1"
 	"github.com/homepage408/golang-microservices/pkg/grpcx"
@@ -41,6 +42,23 @@ func NewEvent(addr string, tls grpcx.TLSConfig) (*grpc.ClientConn, error) {
 			eventv1.EventService_UpdateEvent_FullMethodName:    write,
 			eventv1.EventService_SetTicketTypes_FullMethodName: write,
 			eventv1.EventService_PublishEvent_FullMethodName:   write,
+		},
+	})
+}
+
+// NewBooking connects to booking-service.
+func NewBooking(addr string, tls grpcx.TLSConfig) (*grpc.ClientConn, error) {
+	read := grpcx.CallPolicy{Timeout: 2 * time.Second, Retry: true}
+	// Buyers of a popular event wait for each other.
+	write := grpcx.CallPolicy{Timeout: 5 * time.Second}
+	return grpcx.Dial(grpcx.ClientOptions{
+		Addr: addr, Service: "booking-service", TLS: tls,
+		Policies: map[string]grpcx.CallPolicy{
+			bookingv1.BookingService_GetAvailability_FullMethodName: read,
+			bookingv1.BookingService_ListBookings_FullMethodName:    read,
+			bookingv1.BookingService_GetBooking_FullMethodName:      read,
+			bookingv1.BookingService_CreateBooking_FullMethodName:   write,
+			bookingv1.BookingService_CancelBooking_FullMethodName:   write,
 		},
 	})
 }
