@@ -16,6 +16,32 @@ type Inventory interface {
 	AddStock(ctx context.Context, eventID, eventTitle string, stock []domain.Stock) error
 }
 
+// Confirmer decides about received payments. Doing it twice must be harmless.
+type Confirmer interface {
+	Confirm(ctx context.Context, p domain.Payment) error
+}
+
+// PaymentSucceeded turns a paid booking into tickets.
+func PaymentSucceeded(confirmer Confirmer) kafkax.Handler {
+	return func(ctx context.Context, m kafkax.Message) error {
+		var e eventsv1.PaymentSucceeded
+		if err := kafkax.Decode(m, &e); err != nil {
+			return err
+		}
+		switch {
+		case uuid.Validate(e.GetPaymentId()) != nil:
+			return kafkax.Permanent("payment_id is not a UUID")
+		case uuid.Validate(e.GetBookingId()) != nil:
+			return kafkax.Permanent("booking_id is not a UUID")
+		case e.GetAmount() < 1 || e.GetCurrency() == "":
+			return kafkax.Permanent("amount or currency is not valid")
+		}
+		return confirmer.Confirm(ctx, domain.Payment{
+			ID: e.GetPaymentId(), BookingID: e.GetBookingId(), Amount: e.GetAmount(), Currency: e.GetCurrency(),
+		})
+	}
+}
+
 // EventPublished puts the tickets of a new event on sale.
 func EventPublished(inventory Inventory) kafkax.Handler {
 	return func(ctx context.Context, m kafkax.Message) error {

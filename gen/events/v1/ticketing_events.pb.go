@@ -175,6 +175,342 @@ func (x *BookingExpired) GetEventTitle() string {
 	return ""
 }
 
+type PaymentSucceeded struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	EventId       string                 `protobuf:"bytes,1,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
+	OccurredAt    *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=occurred_at,json=occurredAt,proto3" json:"occurred_at,omitempty"`
+	PaymentId     string                 `protobuf:"bytes,3,opt,name=payment_id,json=paymentId,proto3" json:"payment_id,omitempty"`
+	BookingId     string                 `protobuf:"bytes,4,opt,name=booking_id,json=bookingId,proto3" json:"booking_id,omitempty"`
+	Amount        int64                  `protobuf:"varint,5,opt,name=amount,proto3" json:"amount,omitempty"`
+	Currency      string                 `protobuf:"bytes,6,opt,name=currency,proto3" json:"currency,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PaymentSucceeded) Reset() {
+	*x = PaymentSucceeded{}
+	mi := &file_events_v1_ticketing_events_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PaymentSucceeded) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PaymentSucceeded) ProtoMessage() {}
+
+func (x *PaymentSucceeded) ProtoReflect() protoreflect.Message {
+	mi := &file_events_v1_ticketing_events_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PaymentSucceeded.ProtoReflect.Descriptor instead.
+func (*PaymentSucceeded) Descriptor() ([]byte, []int) {
+	return file_events_v1_ticketing_events_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *PaymentSucceeded) GetEventId() string {
+	if x != nil {
+		return x.EventId
+	}
+	return ""
+}
+
+func (x *PaymentSucceeded) GetOccurredAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.OccurredAt
+	}
+	return nil
+}
+
+func (x *PaymentSucceeded) GetPaymentId() string {
+	if x != nil {
+		return x.PaymentId
+	}
+	return ""
+}
+
+func (x *PaymentSucceeded) GetBookingId() string {
+	if x != nil {
+		return x.BookingId
+	}
+	return ""
+}
+
+func (x *PaymentSucceeded) GetAmount() int64 {
+	if x != nil {
+		return x.Amount
+	}
+	return 0
+}
+
+func (x *PaymentSucceeded) GetCurrency() string {
+	if x != nil {
+		return x.Currency
+	}
+	return ""
+}
+
+type BookingConfirmed struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	EventId       string                 `protobuf:"bytes,1,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
+	OccurredAt    *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=occurred_at,json=occurredAt,proto3" json:"occurred_at,omitempty"`
+	BookingId     string                 `protobuf:"bytes,3,opt,name=booking_id,json=bookingId,proto3" json:"booking_id,omitempty"`
+	UserId        string                 `protobuf:"bytes,4,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	EventTitle    string                 `protobuf:"bytes,5,opt,name=event_title,json=eventTitle,proto3" json:"event_title,omitempty"`
+	TicketCount   int32                  `protobuf:"varint,6,opt,name=ticket_count,json=ticketCount,proto3" json:"ticket_count,omitempty"`
+	PaymentId     string                 `protobuf:"bytes,7,opt,name=payment_id,json=paymentId,proto3" json:"payment_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BookingConfirmed) Reset() {
+	*x = BookingConfirmed{}
+	mi := &file_events_v1_ticketing_events_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BookingConfirmed) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BookingConfirmed) ProtoMessage() {}
+
+func (x *BookingConfirmed) ProtoReflect() protoreflect.Message {
+	mi := &file_events_v1_ticketing_events_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BookingConfirmed.ProtoReflect.Descriptor instead.
+func (*BookingConfirmed) Descriptor() ([]byte, []int) {
+	return file_events_v1_ticketing_events_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *BookingConfirmed) GetEventId() string {
+	if x != nil {
+		return x.EventId
+	}
+	return ""
+}
+
+func (x *BookingConfirmed) GetOccurredAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.OccurredAt
+	}
+	return nil
+}
+
+func (x *BookingConfirmed) GetBookingId() string {
+	if x != nil {
+		return x.BookingId
+	}
+	return ""
+}
+
+func (x *BookingConfirmed) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *BookingConfirmed) GetEventTitle() string {
+	if x != nil {
+		return x.EventTitle
+	}
+	return ""
+}
+
+func (x *BookingConfirmed) GetTicketCount() int32 {
+	if x != nil {
+		return x.TicketCount
+	}
+	return 0
+}
+
+func (x *BookingConfirmed) GetPaymentId() string {
+	if x != nil {
+		return x.PaymentId
+	}
+	return ""
+}
+
+type BookingPaymentRejected struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	EventId       string                 `protobuf:"bytes,1,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
+	OccurredAt    *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=occurred_at,json=occurredAt,proto3" json:"occurred_at,omitempty"`
+	BookingId     string                 `protobuf:"bytes,3,opt,name=booking_id,json=bookingId,proto3" json:"booking_id,omitempty"`
+	PaymentId     string                 `protobuf:"bytes,4,opt,name=payment_id,json=paymentId,proto3" json:"payment_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BookingPaymentRejected) Reset() {
+	*x = BookingPaymentRejected{}
+	mi := &file_events_v1_ticketing_events_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BookingPaymentRejected) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BookingPaymentRejected) ProtoMessage() {}
+
+func (x *BookingPaymentRejected) ProtoReflect() protoreflect.Message {
+	mi := &file_events_v1_ticketing_events_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BookingPaymentRejected.ProtoReflect.Descriptor instead.
+func (*BookingPaymentRejected) Descriptor() ([]byte, []int) {
+	return file_events_v1_ticketing_events_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *BookingPaymentRejected) GetEventId() string {
+	if x != nil {
+		return x.EventId
+	}
+	return ""
+}
+
+func (x *BookingPaymentRejected) GetOccurredAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.OccurredAt
+	}
+	return nil
+}
+
+func (x *BookingPaymentRejected) GetBookingId() string {
+	if x != nil {
+		return x.BookingId
+	}
+	return ""
+}
+
+func (x *BookingPaymentRejected) GetPaymentId() string {
+	if x != nil {
+		return x.PaymentId
+	}
+	return ""
+}
+
+type PaymentRefunded struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	EventId       string                 `protobuf:"bytes,1,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
+	OccurredAt    *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=occurred_at,json=occurredAt,proto3" json:"occurred_at,omitempty"`
+	PaymentId     string                 `protobuf:"bytes,3,opt,name=payment_id,json=paymentId,proto3" json:"payment_id,omitempty"`
+	BookingId     string                 `protobuf:"bytes,4,opt,name=booking_id,json=bookingId,proto3" json:"booking_id,omitempty"`
+	UserId        string                 `protobuf:"bytes,5,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	Amount        int64                  `protobuf:"varint,6,opt,name=amount,proto3" json:"amount,omitempty"`
+	Currency      string                 `protobuf:"bytes,7,opt,name=currency,proto3" json:"currency,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PaymentRefunded) Reset() {
+	*x = PaymentRefunded{}
+	mi := &file_events_v1_ticketing_events_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PaymentRefunded) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PaymentRefunded) ProtoMessage() {}
+
+func (x *PaymentRefunded) ProtoReflect() protoreflect.Message {
+	mi := &file_events_v1_ticketing_events_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PaymentRefunded.ProtoReflect.Descriptor instead.
+func (*PaymentRefunded) Descriptor() ([]byte, []int) {
+	return file_events_v1_ticketing_events_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *PaymentRefunded) GetEventId() string {
+	if x != nil {
+		return x.EventId
+	}
+	return ""
+}
+
+func (x *PaymentRefunded) GetOccurredAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.OccurredAt
+	}
+	return nil
+}
+
+func (x *PaymentRefunded) GetPaymentId() string {
+	if x != nil {
+		return x.PaymentId
+	}
+	return ""
+}
+
+func (x *PaymentRefunded) GetBookingId() string {
+	if x != nil {
+		return x.BookingId
+	}
+	return ""
+}
+
+func (x *PaymentRefunded) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *PaymentRefunded) GetAmount() int64 {
+	if x != nil {
+		return x.Amount
+	}
+	return 0
+}
+
+func (x *PaymentRefunded) GetCurrency() string {
+	if x != nil {
+		return x.Currency
+	}
+	return ""
+}
+
 type EventPublished_TicketType struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	TicketTypeId  string                 `protobuf:"bytes,1,opt,name=ticket_type_id,json=ticketTypeId,proto3" json:"ticket_type_id,omitempty"`
@@ -190,7 +526,7 @@ type EventPublished_TicketType struct {
 
 func (x *EventPublished_TicketType) Reset() {
 	*x = EventPublished_TicketType{}
-	mi := &file_events_v1_ticketing_events_proto_msgTypes[2]
+	mi := &file_events_v1_ticketing_events_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -202,7 +538,7 @@ func (x *EventPublished_TicketType) String() string {
 func (*EventPublished_TicketType) ProtoMessage() {}
 
 func (x *EventPublished_TicketType) ProtoReflect() protoreflect.Message {
-	mi := &file_events_v1_ticketing_events_proto_msgTypes[2]
+	mi := &file_events_v1_ticketing_events_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -297,7 +633,48 @@ const file_events_v1_ticketing_events_proto_rawDesc = "" +
 	"booking_id\x18\x03 \x01(\tR\tbookingId\x12\x17\n" +
 	"\auser_id\x18\x04 \x01(\tR\x06userId\x12\x1f\n" +
 	"\vevent_title\x18\x05 \x01(\tR\n" +
-	"eventTitleBDZBgithub.com/homepage408/golang-microservices/gen/events/v1;eventsv1b\x06proto3"
+	"eventTitle\"\xdc\x01\n" +
+	"\x10PaymentSucceeded\x12\x19\n" +
+	"\bevent_id\x18\x01 \x01(\tR\aeventId\x12;\n" +
+	"\voccurred_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"occurredAt\x12\x1d\n" +
+	"\n" +
+	"payment_id\x18\x03 \x01(\tR\tpaymentId\x12\x1d\n" +
+	"\n" +
+	"booking_id\x18\x04 \x01(\tR\tbookingId\x12\x16\n" +
+	"\x06amount\x18\x05 \x01(\x03R\x06amount\x12\x1a\n" +
+	"\bcurrency\x18\x06 \x01(\tR\bcurrency\"\x85\x02\n" +
+	"\x10BookingConfirmed\x12\x19\n" +
+	"\bevent_id\x18\x01 \x01(\tR\aeventId\x12;\n" +
+	"\voccurred_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"occurredAt\x12\x1d\n" +
+	"\n" +
+	"booking_id\x18\x03 \x01(\tR\tbookingId\x12\x17\n" +
+	"\auser_id\x18\x04 \x01(\tR\x06userId\x12\x1f\n" +
+	"\vevent_title\x18\x05 \x01(\tR\n" +
+	"eventTitle\x12!\n" +
+	"\fticket_count\x18\x06 \x01(\x05R\vticketCount\x12\x1d\n" +
+	"\n" +
+	"payment_id\x18\a \x01(\tR\tpaymentId\"\xae\x01\n" +
+	"\x16BookingPaymentRejected\x12\x19\n" +
+	"\bevent_id\x18\x01 \x01(\tR\aeventId\x12;\n" +
+	"\voccurred_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"occurredAt\x12\x1d\n" +
+	"\n" +
+	"booking_id\x18\x03 \x01(\tR\tbookingId\x12\x1d\n" +
+	"\n" +
+	"payment_id\x18\x04 \x01(\tR\tpaymentId\"\xf4\x01\n" +
+	"\x0fPaymentRefunded\x12\x19\n" +
+	"\bevent_id\x18\x01 \x01(\tR\aeventId\x12;\n" +
+	"\voccurred_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"occurredAt\x12\x1d\n" +
+	"\n" +
+	"payment_id\x18\x03 \x01(\tR\tpaymentId\x12\x1d\n" +
+	"\n" +
+	"booking_id\x18\x04 \x01(\tR\tbookingId\x12\x17\n" +
+	"\auser_id\x18\x05 \x01(\tR\x06userId\x12\x16\n" +
+	"\x06amount\x18\x06 \x01(\x03R\x06amount\x12\x1a\n" +
+	"\bcurrency\x18\a \x01(\tR\bcurrencyBDZBgithub.com/homepage408/golang-microservices/gen/events/v1;eventsv1b\x06proto3"
 
 var (
 	file_events_v1_ticketing_events_proto_rawDescOnce sync.Once
@@ -311,24 +688,32 @@ func file_events_v1_ticketing_events_proto_rawDescGZIP() []byte {
 	return file_events_v1_ticketing_events_proto_rawDescData
 }
 
-var file_events_v1_ticketing_events_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_events_v1_ticketing_events_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_events_v1_ticketing_events_proto_goTypes = []any{
 	(*EventPublished)(nil),            // 0: events.v1.EventPublished
 	(*BookingExpired)(nil),            // 1: events.v1.BookingExpired
-	(*EventPublished_TicketType)(nil), // 2: events.v1.EventPublished.TicketType
-	(*timestamppb.Timestamp)(nil),     // 3: google.protobuf.Timestamp
+	(*PaymentSucceeded)(nil),          // 2: events.v1.PaymentSucceeded
+	(*BookingConfirmed)(nil),          // 3: events.v1.BookingConfirmed
+	(*BookingPaymentRejected)(nil),    // 4: events.v1.BookingPaymentRejected
+	(*PaymentRefunded)(nil),           // 5: events.v1.PaymentRefunded
+	(*EventPublished_TicketType)(nil), // 6: events.v1.EventPublished.TicketType
+	(*timestamppb.Timestamp)(nil),     // 7: google.protobuf.Timestamp
 }
 var file_events_v1_ticketing_events_proto_depIdxs = []int32{
-	3, // 0: events.v1.EventPublished.occurred_at:type_name -> google.protobuf.Timestamp
-	2, // 1: events.v1.EventPublished.ticket_types:type_name -> events.v1.EventPublished.TicketType
-	3, // 2: events.v1.BookingExpired.occurred_at:type_name -> google.protobuf.Timestamp
-	3, // 3: events.v1.EventPublished.TicketType.sales_start_at:type_name -> google.protobuf.Timestamp
-	3, // 4: events.v1.EventPublished.TicketType.sales_end_at:type_name -> google.protobuf.Timestamp
-	5, // [5:5] is the sub-list for method output_type
-	5, // [5:5] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	7, // 0: events.v1.EventPublished.occurred_at:type_name -> google.protobuf.Timestamp
+	6, // 1: events.v1.EventPublished.ticket_types:type_name -> events.v1.EventPublished.TicketType
+	7, // 2: events.v1.BookingExpired.occurred_at:type_name -> google.protobuf.Timestamp
+	7, // 3: events.v1.PaymentSucceeded.occurred_at:type_name -> google.protobuf.Timestamp
+	7, // 4: events.v1.BookingConfirmed.occurred_at:type_name -> google.protobuf.Timestamp
+	7, // 5: events.v1.BookingPaymentRejected.occurred_at:type_name -> google.protobuf.Timestamp
+	7, // 6: events.v1.PaymentRefunded.occurred_at:type_name -> google.protobuf.Timestamp
+	7, // 7: events.v1.EventPublished.TicketType.sales_start_at:type_name -> google.protobuf.Timestamp
+	7, // 8: events.v1.EventPublished.TicketType.sales_end_at:type_name -> google.protobuf.Timestamp
+	9, // [9:9] is the sub-list for method output_type
+	9, // [9:9] is the sub-list for method input_type
+	9, // [9:9] is the sub-list for extension type_name
+	9, // [9:9] is the sub-list for extension extendee
+	0, // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_events_v1_ticketing_events_proto_init() }
@@ -342,7 +727,7 @@ func file_events_v1_ticketing_events_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_events_v1_ticketing_events_proto_rawDesc), len(file_events_v1_ticketing_events_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   3,
+			NumMessages:   7,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

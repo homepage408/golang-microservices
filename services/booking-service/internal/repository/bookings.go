@@ -158,13 +158,9 @@ func end(ctx context.Context, tx pgx.Tx, id string, to domain.Status, by actor) 
 	if _, err := tx.Exec(ctx, insertTransition, id, string(domain.Pending), string(to), by.kind, by.id, by.reason, requestid.FromContext(ctx)); err != nil {
 		return fmt.Errorf("record transition: %w", err)
 	}
-	rows, err := tx.Query(ctx, `SELECT ticket_type_id, quantity FROM booking_items WHERE booking_id = $1 ORDER BY ticket_type_id`, id)
+	items, err := itemsOf(ctx, tx, id)
 	if err != nil {
-		return fmt.Errorf("read items: %w", err)
-	}
-	items, err := pgx.CollectRows(rows, pgx.RowToStructByPos[domain.Wish])
-	if err != nil {
-		return fmt.Errorf("read items: %w", err)
+		return err
 	}
 	for _, item := range items {
 		if _, err := tx.Exec(ctx, `UPDATE ticket_inventory SET reserved = reserved - $2 WHERE ticket_type_id = $1`, item.TicketTypeID, item.Quantity); err != nil {
@@ -172,6 +168,19 @@ func end(ctx context.Context, tx pgx.Tx, id string, to domain.Status, by actor) 
 		}
 	}
 	return nil
+}
+
+// itemsOf returns the tickets of a booking in the order for locking the stock.
+func itemsOf(ctx context.Context, q querier, id string) ([]domain.Wish, error) {
+	rows, err := q.Query(ctx, `SELECT ticket_type_id, quantity FROM booking_items WHERE booking_id = $1 ORDER BY ticket_type_id`, id)
+	if err != nil {
+		return nil, fmt.Errorf("read items: %w", err)
+	}
+	items, err := pgx.CollectRows(rows, pgx.RowToStructByPos[domain.Wish])
+	if err != nil {
+		return nil, fmt.Errorf("read items: %w", err)
+	}
+	return items, nil
 }
 
 // Cancel implements usecase.Repository.

@@ -57,3 +57,29 @@ func TestEventPublished(t *testing.T) {
 		t.Error("an event without tickets was accepted")
 	}
 }
+
+type fakeConfirmer struct{ got []domain.Payment }
+
+func (f *fakeConfirmer) Confirm(_ context.Context, p domain.Payment) error {
+	f.got = append(f.got, p)
+	return nil
+}
+
+func TestPaymentSucceeded(t *testing.T) {
+	t.Parallel()
+	const payment, booking = "01941f29-7c00-7000-8000-0000000000a1", "01941f29-7c00-7000-8000-0000000000b1"
+	valid := `{"paymentId":"` + payment + `","bookingId":"` + booking + `","amount":"250000","currency":"IDR"}`
+	confirmer := &fakeConfirmer{}
+	handle := PaymentSucceeded(confirmer)
+	if err := handle(t.Context(), kafkax.Message{Value: []byte(valid)}); err != nil {
+		t.Fatal(err)
+	}
+	if len(confirmer.got) != 1 || confirmer.got[0] != (domain.Payment{ID: payment, BookingID: booking, Amount: 250_000, Currency: "IDR"}) {
+		t.Errorf("confirmed %+v", confirmer.got)
+	}
+	for _, change := range [][2]string{{payment, "x"}, {booking, ""}, {"250000", "0"}, {"IDR", ""}, {"{", "["}} {
+		if err := handle(t.Context(), kafkax.Message{Value: []byte(strings.Replace(valid, change[0], change[1], 1))}); err == nil || len(confirmer.got) != 1 {
+			t.Errorf("%v was accepted: %v", change, err)
+		}
+	}
+}

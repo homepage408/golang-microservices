@@ -31,6 +31,9 @@ type Repository interface {
 	// tickets. It leaves out the IDs in skip. The ID is empty when there is
 	// none left, and is also set when ending that booking failed.
 	ExpireNext(ctx context.Context, skip []string) (id string, err error)
+	// Confirm issues the tickets when p pays for a pending booking. In every
+	// other case, except for a repetition, it asks for a refund.
+	Confirm(ctx context.Context, p domain.Payment) (domain.Decision, error)
 	Availability(ctx context.Context, eventID string) ([]domain.Availability, error)
 	// Mismatches returns the ticket types whose stock does not equal the sum of
 	// their bookings.
@@ -137,6 +140,22 @@ func (s *Bookings) Cancel(ctx context.Context, id, userID string) (domain.Bookin
 	}
 	s.log.InfoContext(ctx, "booking cancelled", "booking_id", id, "user_id", userID)
 	return b, nil
+}
+
+// Confirm handles a received payment. It is safe to repeat.
+func (s *Bookings) Confirm(ctx context.Context, p domain.Payment) error {
+	decision, err := s.repo.Confirm(ctx, p)
+	if err != nil {
+		return err
+	}
+	log := s.log.With("booking_id", p.BookingID, "payment_id", p.ID)
+	switch decision {
+	case domain.PaymentAccepted:
+		log.InfoContext(ctx, "booking confirmed")
+	case domain.PaymentRejected:
+		log.WarnContext(ctx, "payment rejected, the money will be refunded")
+	}
+	return nil
 }
 
 // Availability returns the remaining tickets of an event. An event that was just

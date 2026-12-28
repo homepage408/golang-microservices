@@ -1,0 +1,44 @@
+syntax = "proto3";
+
+package payment.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/homepage408/golang-microservices/gen/payment/v1;paymentv1";
+
+service PaymentService {
+  rpc CreatePayment(CreatePaymentRequest) returns (CreatePaymentResponse);
+  rpc HandleWebhook(HandleWebhookRequest) returns (HandleWebhookResponse);
+}
+
+enum PaymentStatus {
+  PAYMENT_STATUS_UNSPECIFIED = 0;
+  PAYMENT_STATUS_PENDING = 1;
+  PAYMENT_STATUS_SUCCEEDED = 2;
+  PAYMENT_STATUS_FAILED = 3;
+  PAYMENT_STATUS_EXPIRED = 4;
+  PAYMENT_STATUS_REFUND_PENDING = 5;
+  PAYMENT_STATUS_REFUNDED = 6;
+  PAYMENT_STATUS_REVIEW_REQUIRED = 7;
+}
+
+message CreatePaymentRequest {
+  string booking_id = 1;
+}
+
+message CreatePaymentResponse {
+  string payment_id = 1;
+  PaymentStatus status = 2;
+  string checkout_url = 3;
+  google.protobuf.Timestamp expires_at = 4;
+}
+
+message HandleWebhookRequest {
+  string provider = 1;
+  string timestamp = 2;
+  string signature = 3;
+  // The original bytes, because the signature covers them.
+  bytes raw_body = 4;
+}
+
+message HandleWebhookResponse {}

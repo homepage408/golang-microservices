@@ -2,7 +2,9 @@
 package domain
 
 import (
+	"crypto/rand"
 	"crypto/sha256"
+	"encoding/base32"
 	"errors"
 	"fmt"
 	"slices"
@@ -89,6 +91,33 @@ type Stock struct {
 type Availability struct {
 	TicketTypeID string
 	Remaining    int32
+}
+
+// Payment is money that was received for a booking.
+type Payment struct {
+	ID        string
+	BookingID string
+	Amount    int64
+	Currency  string
+}
+
+// Decision is what became of a payment.
+type Decision int
+
+// A payment that is not accepted has to be refunded.
+const (
+	// PaymentAccepted confirmed the booking.
+	PaymentAccepted Decision = iota + 1
+	// PaymentKnown was accepted before.
+	PaymentKnown
+	PaymentRejected
+)
+
+// NewTicketCode returns 128 random bits as text.
+func NewTicketCode() string {
+	raw := make([]byte, 16)
+	_, _ = rand.Read(raw) // never fails
+	return base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(raw)
 }
 
 // Problem names an invalid field and the rule it breaks.

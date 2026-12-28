@@ -409,6 +409,130 @@ func TestBookings(t *testing.T) {
 		s.requireRemaining(t, event, 10, 10)
 	})
 
+	count := func(t *testing.T, sql string, args ...any) (n int) {
+		t.Helper()
+		if err := db.QueryRow(t.Context(), sql, args...).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	messages := func(t *testing.T, topic, booking string) int {
+		return count(t, `SELECT count(*) FROM outbox_events WHERE topic = $1 AND message_key = $2`, topic, booking)
+	}
+	payFor := func(b domain.Booking) domain.Payment {
+		return domain.Payment{ID: newID(), BookingID: b.ID, Amount: b.TotalAmount, Currency: b.Currency}
+	}
+
+	run("a paid booking", func(t *testing.T) {
+		event, types := s.onSale(t, 10, 10)
+		user := newID()
+		b := s.book(t, user, event, domain.Wish{TicketTypeID: types[0], Quantity: 1}, domain.Wish{TicketTypeID: types[1], Quantity: 2})
+		s.makeDue(t, b.ID) // still pending, so its tickets are still held
+		p := payFor(b)
+		errs := make([]error, 10)
+		together(len(errs), func(i int) { errs[i] = s.Confirm(t.Context(), p) })
+		if err := errors.Join(errs...); err != nil {
+			t.Fatal(err)
+		}
+		got, err := s.Get(t.Context(), b.ID, user)
+		if err != nil || got.Status != domain.Confirmed || len(got.Tickets) != 3 {
+			t.Fatalf("booking = %+v, %v", got, err)
+		}
+		codes := map[string]bool{}
+		perType := map[string]int{}
+		for _, ticket := range got.Tickets {
+			codes[ticket.Code] = true
+			perType[ticket.TicketTypeID]++
+			if len(ticket.Code) != 26 {
+				t.Errorf("code = %q", ticket.Code)
+			}
+		}
+		if len(codes) != 3 || perType[types[0]] != 1 || perType[types[1]] != 2 {
+			t.Errorf("tickets = %+v", got.Tickets)
+		}
+		s.requireRemaining(t, event, 9, 8)
+		if n := count(t, `SELECT sum(sold) FROM ticket_inventory WHERE event_id = $1`, event); n != 3 {
+			t.Errorf("sold = %d", n)
+		}
+		if messages(t, "booking.confirmed", b.ID) != 1 || messages(t, "booking.payment_rejected", b.ID) != 0 {
+			t.Error("exactly one booking.confirmed was expected")
+		}
+		if h := s.history(t, b.ID); !slices.Equal(h, []string{">pending_payment by user", "pending_payment>confirmed by payment"}) {
+			t.Errorf("history = %v", h)
+		}
+		_, err = s.Cancel(t.Context(), b.ID, user)
+		requireCode(t, "cancel a paid booking", err, apperror.BookingNotCancellable)
+		if err := s.ExpireDue(t.Context()); err != nil {
+			t.Error(err)
+		}
+		// A second payment for the same booking.
+		if err := s.Confirm(t.Context(), payFor(b)); err != nil || messages(t, "booking.payment_rejected", b.ID) != 1 {
+			t.Errorf("the second payment was not rejected: %v", err)
+		}
+		if n := count(t, `SELECT count(*) FROM outbox_events o JOIN tickets t ON o.payload::text LIKE '%' || t.code || '%'`); n != 0 {
+			t.Error("a ticket code left the service")
+		}
+	})
+
+	run("payments that are rejected", func(t *testing.T) {
+		event, types := s.onSale(t, 10)
+		user := newID()
+		b := s.book(t, user, event, domain.Wish{TicketTypeID: types[0], Quantity: 1})
+		less, foreign := payFor(b), payFor(b)
+		less.Amount--
+		foreign.Currency = "USD"
+		unknown := payFor(domain.Booking{ID: newID(), TotalAmount: 1, Currency: "IDR"})
+		for _, p := range []domain.Payment{less, foreign, unknown} {
+			before := messages(t, "booking.payment_rejected", p.BookingID)
+			if err := s.Confirm(t.Context(), p); err != nil || messages(t, "booking.payment_rejected", p.BookingID) != before+1 {
+				t.Errorf("%+v was not rejected: %v", p, err)
+			}
+		}
+		if got, err := s.Get(t.Context(), b.ID, user); err != nil || got.Status != domain.Pending {
+			t.Errorf("booking = %+v, %v", got, err)
+		}
+		if _, err := s.Cancel(t.Context(), b.ID, user); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.Confirm(t.Context(), payFor(b)); err != nil || messages(t, "booking.payment_rejected", b.ID) != 3 {
+			t.Errorf("a payment for a cancelled booking was not rejected: %v", err)
+		}
+		s.requireRemaining(t, event, 10)
+	})
+
+	run("payment and expiry at the same time", func(t *testing.T) {
+		event, types := s.onSale(t, 100)
+		won := map[domain.Status]int{}
+		for range 40 {
+			user := newID()
+			b := s.book(t, user, event, domain.Wish{TicketTypeID: types[0], Quantity: 2})
+			s.makeDue(t, b.ID)
+			errs := make([]error, 2)
+			together(2, func(i int) {
+				if i == 0 {
+					errs[i] = s.Confirm(t.Context(), payFor(b))
+				} else {
+					errs[i] = s.ExpireDue(t.Context())
+				}
+			})
+			if err := errors.Join(errs...); err != nil {
+				t.Fatal(err)
+			}
+			got, err := s.Get(t.Context(), b.ID, user)
+			if err != nil {
+				t.Fatal(err)
+			}
+			won[got.Status]++
+			confirmed, rejected := messages(t, "booking.confirmed", b.ID), messages(t, "booking.payment_rejected", b.ID)
+			ok := got.Status == domain.Confirmed && len(got.Tickets) == 2 && confirmed == 1 && rejected == 0 && s.expiredMessages(t, b.ID) == 0
+			ok = ok || got.Status == domain.Expired && len(got.Tickets) == 0 && confirmed == 0 && rejected == 1 && s.expiredMessages(t, b.ID) == 1
+			if !ok {
+				t.Fatalf("status %s, %d tickets, %d confirmed, %d rejected", got.Status, len(got.Tickets), confirmed, rejected)
+			}
+		}
+		t.Logf("results: %v", won)
+	})
+
 	run("the audit trail cannot be changed", func(t *testing.T) {
 		for _, sql := range []string{`UPDATE booking_transitions SET reason = 'x'`, `DELETE FROM booking_transitions`, `TRUNCATE booking_transitions`} {
 			_, err := db.Exec(t.Context(), sql)

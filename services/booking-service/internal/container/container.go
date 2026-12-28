@@ -52,18 +52,23 @@ func Build(ctx context.Context, cfg config.Config, log *slog.Logger, m *lifecycl
 	repo := repository.NewBookings(db)
 	bookings := usecase.New(repo, cfg.HoldTTL, log)
 
-	published, err := kafkax.NewConsumer(cfg.Kafka, kafkax.ConsumerOptions{
-		Service: serviceName, Topic: events.EventPublished,
-		Handler:        consumer.EventPublished(repo),
-		DeadLetters:    producer,
-		Log:            log,
-		HandlerTimeout: min(kafkax.DefaultHandlerTimeout, cfg.DrainTimeout()),
-	})
-	if err != nil {
-		return err
+	for topic, handler := range map[string]kafkax.Handler{
+		events.EventPublished:   consumer.EventPublished(repo),
+		events.PaymentSucceeded: consumer.PaymentSucceeded(bookings),
+	} {
+		c, err := kafkax.NewConsumer(cfg.Kafka, kafkax.ConsumerOptions{
+			Service: serviceName, Topic: topic,
+			Handler:        handler,
+			DeadLetters:    producer,
+			Log:            log,
+			HandlerTimeout: min(kafkax.DefaultHandlerTimeout, cfg.DrainTimeout()),
+		})
+		if err != nil {
+			return err
+		}
+		m.OnClose("consumer of "+topic, func(context.Context) error { return c.Close() })
+		m.Go("consumer of "+topic, c.Run)
 	}
-	m.OnClose("kafka consumer", func(context.Context) error { return published.Close() })
-	m.Go("consumer of "+events.EventPublished, published.Run)
 
 	relay := outbox.NewRelay(db, producer, log, outbox.RelayOptions{
 		PublishTimeout: min(outbox.DefaultPublishTimeout, cfg.DrainTimeout()),

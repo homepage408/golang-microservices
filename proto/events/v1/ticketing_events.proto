@@ -31,3 +31,39 @@ message BookingExpired {
   string user_id = 4;
   string event_title = 5;
 }
+
+message PaymentSucceeded {
+  string event_id = 1;
+  google.protobuf.Timestamp occurred_at = 2;
+  string payment_id = 3;
+  string booking_id = 4;
+  int64 amount = 5;
+  string currency = 6;
+}
+
+message BookingConfirmed {
+  string event_id = 1;
+  google.protobuf.Timestamp occurred_at = 2;
+  string booking_id = 3;
+  string user_id = 4;
+  string event_title = 5;
+  int32 ticket_count = 6;
+  string payment_id = 7;
+}
+
+message BookingPaymentRejected {
+  string event_id = 1;
+  google.protobuf.Timestamp occurred_at = 2;
+  string booking_id = 3;
+  string payment_id = 4;
+}
+
+message PaymentRefunded {
+  string event_id = 1;
+  google.protobuf.Timestamp occurred_at = 2;
+  string payment_id = 3;
+  string booking_id = 4;
+  string user_id = 5;
+  int64 amount = 6;
+  string currency = 7;
+}
