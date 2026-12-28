@@ -1,7 +1,7 @@
 # Tahap 7: payment-service
 
 - **Tanggal**: 2026-12-24
-- **Status**: Draft
+- **Status**: Completed (2026-12-28)
 - **Prasyarat**: Tahap 6
 - **Semua tahap**: [README](README.md)
 
@@ -40,16 +40,16 @@ type PaymentProvider interface {
 
 ## 3. Langkah
 
-- [ ] **1. fakepay.** Tombol bayar, gagal, kirim webhook dua kali, tunda, dan jangan kirim. Mendukung idempotency key seperti provider asli.
-- [ ] **2. Membuat tagihan.** Ambil jumlah dari booking-service → simpan `pending` → commit → panggil provider → simpan `checkout_url`.
-- [ ] **3. Webhook.** Verifikasi → satu transaksi untuk event, status, dan outbox → `200`.
-- [ ] **4. Konfirmasi di booking-service.** Update bersyarat, pindahkan stok, terbitkan tiket, tulis `booking.confirmed`.
-- [ ] **5. Penolakan.** Tulis `booking.payment_rejected`; payment-service mengubah `succeeded` menjadi `refund_pending`.
-- [ ] **6. Worker refund.** Klaim dengan lease, panggil provider di luar transaksi, lalu simpan `refunded` dan outbox `payment.refunded`.
-- [ ] **7. Rekonsiliasi.** Untuk `pending` yang lewat batas waktu, tanya provider, lalu jalankan jalur kode yang sama dengan webhook.
-- [ ] **8. Penyelesaian.** Consumer `booking.confirmed` mengisi `booking_confirmed_at`; job mencatat pembayaran yang belum terselesaikan.
-- [ ] **9. Perintah admin.** `payment-retry-refund` dan `payment-refund-review`, wajib dengan operator dan alasan, tercatat di `payment_transitions`.
-- [ ] **10. Route gateway** untuk pembayaran dan webhook.
+- [x] **1. fakepay.** Tombol bayar, gagal, kirim webhook dua kali, tunda, dan jangan kirim. Mendukung idempotency key seperti provider asli.
+- [x] **2. Membuat tagihan.** Ambil jumlah dari booking-service → simpan `pending` → commit → panggil provider → simpan `checkout_url`.
+- [x] **3. Webhook.** Verifikasi → satu transaksi untuk event, status, dan outbox → `200`.
+- [x] **4. Konfirmasi di booking-service.** Update bersyarat, pindahkan stok, terbitkan tiket, tulis `booking.confirmed`.
+- [x] **5. Penolakan.** Tulis `booking.payment_rejected`; payment-service mengubah `succeeded` menjadi `refund_pending`.
+- [x] **6. Worker refund.** Klaim dengan lease, panggil provider di luar transaksi, lalu simpan `refunded` dan outbox `payment.refunded`.
+- [x] **7. Rekonsiliasi.** Untuk `pending` yang lewat batas waktu, tanya provider, lalu jalankan jalur kode yang sama dengan webhook.
+- [x] **8. Penyelesaian.** Consumer `booking.confirmed` mengisi `booking_confirmed_at`; job mencatat pembayaran yang belum terselesaikan.
+- [x] **9. Perintah admin.** `payment-retry-refund` dan `payment-refund-review`, wajib dengan operator dan alasan, tercatat di `payment_transitions`.
+- [x] **10. Route gateway** untuk pembayaran dan webhook.
 
 ## 4. Detail yang mudah salah
 
@@ -84,11 +84,23 @@ type PaymentProvider interface {
 
 ## Selesai jika
 
-- [ ] Kriteria Milestone 7 di PRD lulus
-- [ ] Setelah semua test, tidak ada pembayaran `succeeded` yang pesanannya tidak `confirmed`
-- [ ] Pemeriksaan stok dan pemeriksaan pembayaran yang belum terselesaikan tetap kosong
+- [x] Kriteria Milestone 7 di PRD lulus
+- [x] Setelah semua test, tidak ada pembayaran `succeeded` yang pesanannya tidak `confirmed`
+- [x] Pemeriksaan stok dan pemeriksaan pembayaran yang belum terselesaikan tetap kosong
 
 ## Risiko
 
 - **Tahap ini menyangkut uang.** Jalankan `/cybersecurity diff` sebelum merge.
 - **Provider asli bisa berperilaku berbeda** dari fakepay, terutama format webhook dan batas waktu refund. Interface kemungkinan perlu disesuaikan saat integrasi.
+
+## Penyimpangan
+
+- **Rekonsiliasi memeriksa semua pembayaran `pending`**, bukan hanya yang lewat batas waktu, dan berjalan tiap 1 menit. Dengan rancangan awal, pesanan sudah kedaluwarsa saat webhook yang hilang ditemukan, sehingga selalu berakhir refund.
+- **Pembayaran baru ditandai `expired` setelah provider menutup tagihannya.** Kalau ditandai lebih awal, uang yang masuk belakangan bisa luput jika webhook-nya juga hilang.
+- **Kolom `received_currency`** ditambahkan, supaya refund memakai mata uang yang benar-benar diterima.
+- **Lock mendahului penyimpanan event webhook**, untuk mencegah deadlock antar-webhook.
+- **Pemeriksaan pembayaran** juga melaporkan `review_required` dan refund yang berhenti.
+- **Operator di audit** ditulis bersama user sistem operasi, karena nama yang diketik bisa apa saja.
+- **Pembayaran untuk pesanan yang tidak dikenal** juga ditolak dan di-refund, bukan dibiarkan.
+- **"Pesan ditahan di DLQ"** diuji terpisah: deteksinya di payment-service, pemutaran ulangnya di test Kafka dari Tahap 4.
+- **`404` dari provider** hanya dianggap "tagihan tidak ada" jika disertai kode error fakepay, supaya alamat yang salah tidak menutup pembayaran.

@@ -9,6 +9,7 @@ import (
 	authv1 "github.com/homepage408/golang-microservices/gen/auth/v1"
 	bookingv1 "github.com/homepage408/golang-microservices/gen/booking/v1"
 	eventv1 "github.com/homepage408/golang-microservices/gen/event/v1"
+	paymentv1 "github.com/homepage408/golang-microservices/gen/payment/v1"
 	userv1 "github.com/homepage408/golang-microservices/gen/user/v1"
 	"github.com/homepage408/golang-microservices/pkg/grpcx"
 )
@@ -59,6 +60,19 @@ func NewBooking(addr string, tls grpcx.TLSConfig) (*grpc.ClientConn, error) {
 			bookingv1.BookingService_GetBooking_FullMethodName:      read,
 			bookingv1.BookingService_CreateBooking_FullMethodName:   write,
 			bookingv1.BookingService_CancelBooking_FullMethodName:   write,
+		},
+	})
+}
+
+// NewPayment connects to payment-service. Nothing is retried: the provider
+// repeats its webhooks itself.
+func NewPayment(addr string, tls grpcx.TLSConfig) (*grpc.ClientConn, error) {
+	return grpcx.Dial(grpcx.ClientOptions{
+		Addr: addr, Service: "payment-service", TLS: tls,
+		Policies: map[string]grpcx.CallPolicy{
+			// Waits for the payment provider.
+			paymentv1.PaymentService_CreatePayment_FullMethodName: {Timeout: 10 * time.Second},
+			paymentv1.PaymentService_HandleWebhook_FullMethodName: {Timeout: 5 * time.Second},
 		},
 	})
 }

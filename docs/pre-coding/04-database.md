@@ -430,37 +430,45 @@ CREATE INDEX booking_transitions_booking_idx ON booking_transitions (booking_id,
 ```sql
 -- payment_db
 CREATE TABLE payments (
-    id              uuid        PRIMARY KEY DEFAULT uuidv7(),
-    booking_id      uuid        NOT NULL,
-    user_id         uuid        NOT NULL,
-    amount          bigint      NOT NULL CHECK (amount > 0),
-    currency        text        NOT NULL,
-    provider        text        NOT NULL,
-    provider_ref    text,
-    checkout_url    text,
-    status          text        NOT NULL DEFAULT 'pending'
-                    CHECK (status IN ('pending', 'succeeded', 'failed', 'expired', 'review_required', 'refund_pending', 'refunded')),
-    expires_at      timestamptz NOT NULL,
-    paid_at         timestamptz,
-    received_amount bigint      CHECK (received_amount > 0),
+    id                   uuid        PRIMARY KEY DEFAULT uuidv7(),
+    booking_id           uuid        NOT NULL,
+    user_id              uuid        NOT NULL,
+    amount               bigint      NOT NULL CHECK (amount > 0),
+    currency             text        NOT NULL,
+    provider             text        NOT NULL,
+    provider_ref         text,
+    checkout_url         text,
+    status               text        NOT NULL DEFAULT 'pending'
+                         CHECK (status IN ('pending', 'succeeded', 'failed', 'expired', 'review_required', 'refund_pending', 'refunded')),
+    expires_at           timestamptz NOT NULL,
+    paid_at              timestamptz,
+    -- What the provider really got, which is also what is refunded.
+    received_amount      bigint      CHECK (received_amount > 0),
+    received_currency    text,
     booking_confirmed_at timestamptz,
-    refund_reason   text        CHECK (refund_reason IN ('booking_not_payable', 'duplicate_payment', 'amount_mismatch')),
-    refund_attempts integer     NOT NULL DEFAULT 0,
-    next_refund_at  timestamptz,
-    refunded_at     timestamptz,
-    created_at      timestamptz NOT NULL DEFAULT now(),
-    updated_at      timestamptz NOT NULL DEFAULT now(),
+    refund_reason        text        CHECK (refund_reason IN ('booking_not_payable', 'duplicate_payment', 'amount_mismatch')),
+    refund_attempts      integer     NOT NULL DEFAULT 0,
+    -- NULL in status refund_pending means that an operator has to look at it.
+    next_refund_at       timestamptz,
+    refunded_at          timestamptz,
+    created_at           timestamptz NOT NULL DEFAULT now(),
+    updated_at           timestamptz NOT NULL DEFAULT now(),
     UNIQUE (provider, provider_ref),
     CHECK ((status IN ('succeeded', 'review_required', 'refund_pending', 'refunded')) = (paid_at IS NOT NULL)),
     CHECK ((paid_at IS NULL) = (received_amount IS NULL)),
-    CHECK (status <> 'succeeded' OR received_amount = amount),
+    CHECK ((paid_at IS NULL) = (received_currency IS NULL)),
+    CHECK (status <> 'succeeded' OR (received_amount = amount AND received_currency = currency)),
     CHECK ((status IN ('refund_pending', 'refunded')) = (refund_reason IS NOT NULL)),
-    CHECK ((status = 'refunded') = (refunded_at IS NOT NULL))
+    CHECK ((status = 'refunded') = (refunded_at IS NOT NULL)),
+    CHECK (next_refund_at IS NULL OR status = 'refund_pending'),
+    CHECK (booking_confirmed_at IS NULL OR status = 'succeeded')
 );
 CREATE UNIQUE INDEX payments_one_active_idx ON payments (booking_id) WHERE status IN ('pending', 'succeeded', 'review_required');
-CREATE INDEX payments_reconcile_idx ON payments (expires_at) WHERE status = 'pending';
+CREATE INDEX payments_booking_idx   ON payments (booking_id);
+CREATE INDEX payments_reconcile_idx ON payments (id) WHERE status = 'pending';
 CREATE INDEX payments_unsettled_idx ON payments (paid_at) WHERE status = 'succeeded' AND booking_confirmed_at IS NULL;
 CREATE INDEX payments_refund_idx    ON payments (next_refund_at) WHERE status = 'refund_pending';
+CREATE INDEX payments_review_idx    ON payments (paid_at) WHERE status = 'review_required';
 
 CREATE TABLE payment_webhook_events (
     provider          text        NOT NULL,
@@ -488,7 +496,7 @@ CREATE TABLE payment_transitions (
 CREATE INDEX payment_transitions_payment_idx ON payment_transitions (payment_id, id);
 ```
 
-**Jejak audit.** Setiap perubahan status pesanan dan pembayaran menulis satu baris ke `booking_transitions` atau `payment_transitions`, di transaksi yang sama. Migrasi mencabut hak `UPDATE` dan `DELETE` pada kedua tabel ini dari role `*_app`, sehingga aplikasi hanya bisa menambah.
+**Jejak audit.** Setiap perubahan status pesanan dan pembayaran menulis satu baris ke `booking_transitions` atau `payment_transitions`, di transaksi yang sama. Migrasi mencabut hak `UPDATE` dan `DELETE` pada kedua tabel ini dari role `*_app`, sehingga aplikasi hanya bisa menambah. Hal yang sama berlaku untuk `payment_webhook_events`.
 
 ## 11. Skema `notification_db`
 
@@ -578,7 +586,7 @@ Karena konfirmasi dan kedaluwarsa sama-sama mensyaratkan `status = 'pending_paym
 
 ### 12.4 Webhook pembayaran
 
-Satu transaksi: `INSERT payment_webhook_events ... ON CONFLICT DO NOTHING`. Jika barisnya sudah ada, balas `200` tanpa tindakan lain. Jika baru, lock baris `payments` lalu terapkan perubahan status:
+Satu transaksi: lock semua baris `payments` milik pesanan itu terurut menurut `id`, lalu `INSERT payment_webhook_events ... ON CONFLICT DO NOTHING`. Urutannya tidak boleh dibalik, karena foreign key ikut me-lock baris `payments` dan dua webhook bisa saling menunggu. Jika barisnya sudah ada, balas `200` tanpa tindakan lain. Jika baru, terapkan perubahan status:
 
 | Status sekarang | Webhook | Menjadi |
 | :--- | :--- | :--- |
@@ -591,7 +599,7 @@ Satu transaksi: `INSERT payment_webhook_events ... ON CONFLICT DO NOTHING`. Jika
 
 Aturan tambahan:
 
-- `received_amount` selalu diisi dari jumlah yang benar-benar diterima, dan nilai itulah yang di-refund.
+- `received_amount` dan `received_currency` selalu diisi dari yang benar-benar diterima, dan nilai itulah yang di-refund.
 - Jika ada pembayaran aktif lain, baris itu didahulukan: pembayaran yang baru masuk langsung `refund_pending`, berapa pun jumlahnya.
 - ID event yang sama dengan isi berbeda diabaikan dan dicatat sebagai error.
 - `payment_id` yang tidak dikenal dijawab `404` dan dicatat.
@@ -607,6 +615,8 @@ SELECT id, booking_id
    AND booking_confirmed_at IS NULL
    AND paid_at < now() - interval '15 minutes';
 ```
+
+Job yang sama juga melaporkan `review_required` dan refund yang berhenti (`refund_pending` tanpa `next_refund_at`), karena keduanya menunggu admin.
 
 ### 12.5 Pemeriksaan stok
 

@@ -27,8 +27,10 @@ import (
 )
 
 const (
-	frontend = "http://localhost:3000"
-	pass     = "rahasia-uji-123"
+	frontend  = "http://localhost:3000"
+	pass      = "rahasia-uji-123"
+	payKey    = "e2e-only-api-key-0123456789abcdef"
+	paySecret = "e2e-only-webhook-0123456789abcdef"
 )
 
 // output collects the logs of a program, which writes while the test reads.
@@ -50,12 +52,14 @@ func (o *output) String() string {
 }
 
 type platform struct {
-	url     string
-	bin     string
-	authEnv []string
-	pg      *testkit.Postgres
-	redis   *testkit.Redis
-	logs    *output
+	url        string
+	payURL     string // of the payment provider
+	bin        string
+	authEnv    []string
+	paymentEnv []string
+	pg         *testkit.Postgres
+	redis      *testkit.Redis
+	logs       *output
 }
 
 // start does not need Kafka to be running: only events depend on it.
@@ -67,6 +71,8 @@ func start(t *testing.T, kafkaAddr string) *platform {
 		"auth-service": "./services/auth-service/cmd", "admin": "./services/auth-service/cmd/admin",
 		"user-service": "./services/user-service/cmd", "event-service": "./services/event-service/cmd",
 		"booking-service": "./services/booking-service/cmd", "gateway": "./services/gateway/cmd",
+		"payment-service": "./services/payment-service/cmd", "payment-admin": "./services/payment-service/cmd/admin",
+		"fakepay": "./tools/fakepay",
 	} {
 		build := exec.CommandContext(t.Context(), "go", "build", "-o", filepath.Join(p.bin, name), path) //nolint:gosec // fixed arguments
 		build.Dir = testkit.RepoRoot()
@@ -76,13 +82,13 @@ func start(t *testing.T, kafkaAddr string) *platform {
 	}
 	pg := testkit.StartPostgres(t)
 	p.pg, p.redis = pg, testkit.StartRedis(t)
-	for _, service := range []string{"auth", "user", "event", "booking"} {
+	for _, service := range []string{"auth", "user", "event", "booking", "payment"} {
 		pg.Migrate(t, service)
 	}
 
 	private, public := testkit.NewJWTKey(t)
 	authAddr, userAddr, eventAddr := testkit.FreeAddr(t), testkit.FreeAddr(t), testkit.FreeAddr(t)
-	bookingAddr, httpAddr := testkit.FreeAddr(t), testkit.FreeAddr(t)
+	bookingAddr, paymentAddr, payAddr, httpAddr := testkit.FreeAddr(t), testkit.FreeAddr(t), testkit.FreeAddr(t), testkit.FreeAddr(t)
 	p.url = "http://" + httpAddr
 
 	common := []string{
@@ -92,7 +98,9 @@ func start(t *testing.T, kafkaAddr string) *platform {
 		"JWT_ISSUER=e2e", "JWT_AUDIENCE=e2e", "JWT_KEY_ID=k1",
 		"AUTH_GRPC_ADDR=" + authAddr, "USER_GRPC_ADDR=" + userAddr, "EVENT_GRPC_ADDR=" + eventAddr,
 		"BOOKING_GRPC_ADDR=" + bookingAddr, "BOOKING_EXPIRY_INTERVAL=1s",
+		"PAYMENT_GRPC_ADDR=" + paymentAddr,
 	}
+	paySecrets := []string{"PAYMENT_API_KEY=" + payKey, "PAYMENT_WEBHOOK_SECRET=" + paySecret}
 	env := func(extra ...string) []string { return append(append([]string{}, common...), extra...) }
 	db := func(service string) []string {
 		cfg := pg.Config(service, testkit.App)
@@ -106,6 +114,11 @@ func start(t *testing.T, kafkaAddr string) *platform {
 	p.run(t, "user-service", env(append(db("user"), "GRPC_ADDR="+userAddr)...))
 	p.run(t, "event-service", env(append(db("event"), "GRPC_ADDR="+eventAddr)...))
 	p.run(t, "booking-service", env(append(db("booking"), "GRPC_ADDR="+bookingAddr)...))
+	p.payURL = "http://" + payAddr
+	p.paymentEnv = env(append(append(db("payment"), paySecrets...), "GRPC_ADDR="+paymentAddr, "PAYMENT_PROVIDER=fake",
+		"PAYMENT_BASE_URL="+p.payURL, "PAYMENT_CHECKOUT_HOSTS="+payAddr)...)
+	p.run(t, "payment-service", p.paymentEnv)
+	p.run(t, "fakepay", env(append(paySecrets, "FAKEPAY_ADDR="+payAddr, "FAKEPAY_WEBHOOK_URL="+p.url+"/api/v1/webhooks/payments/fake")...))
 	p.run(t, "gateway", env("HTTP_ADDR="+httpAddr, "JWT_PUBLIC_KEY_BASE64="+public, "COOKIE_SECURE=false",
 		"CORS_ALLOWED_ORIGINS="+frontend, "TRUSTED_PROXIES=127.0.0.1"))
 
@@ -124,7 +137,7 @@ func start(t *testing.T, kafkaAddr string) *platform {
 			err = json.NewDecoder(resp.Body).Decode(&ready)
 			_ = resp.Body.Close()
 			up := ready.Data.Services
-			if err == nil && len(up) == 4 && !slices.Contains(slices.Collect(maps.Values(up)), "down") {
+			if err == nil && len(up) == 5 && !slices.Contains(slices.Collect(maps.Values(up)), "down") {
 				return p
 			}
 		}

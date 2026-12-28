@@ -137,10 +137,15 @@ migrate-new: ## Create empty migration files, needs SERVICE and NAME
 
 # --- Services -----------------------------------------------------------------
 
-.PHONY: run-auth run-user run-event run-booking
-run-auth run-user run-event run-booking: run-%: ## Run a service on the host, for example run-auth
+.PHONY: run-auth run-user run-event run-booking run-payment
+run-auth run-user run-event run-booking run-payment: run-%: ## Run a service on the host, for example run-auth
 	@mkdir -p bin && go build -ldflags "$(LDFLAGS)" -o bin/$*-service ./services/$*-service/cmd
 	@exec scripts/with-env.sh $* app bin/$*-service
+
+.PHONY: run-fakepay
+run-fakepay: ## Run the simulated payment provider on the host
+	@mkdir -p bin && go build -o bin/fakepay ./tools/fakepay
+	@exec scripts/with-env.sh fakepay app bin/fakepay
 
 .PHONY: run-gateway
 run-gateway: ## Run the gateway on the host
@@ -155,3 +160,12 @@ override export EMAIL := $(value EMAIL)
 grant-organizer revoke-organizer: ## Change the role of the user with EMAIL, asks first
 	@test -n "$$EMAIL" || { echo "EMAIL is required, for example EMAIL=budi@example.com" >&2; exit 1; }
 	@scripts/with-env.sh auth app go run ./services/auth-service/cmd/admin $@ "$$EMAIL"
+
+override export ID := $(value ID)
+override export OPERATOR := $(value OPERATOR)
+override export REASON := $(value REASON)
+
+.PHONY: payment-retry-refund payment-refund-review
+payment-retry-refund payment-refund-review: payment-%: ## Decide about the refund of payment ID, needs OPERATOR and REASON
+	@test -n "$$ID" && test -n "$$OPERATOR" && test -n "$$REASON" || { echo "ID, OPERATOR and REASON are required" >&2; exit 1; }
+	@scripts/with-env.sh payment app go run ./services/payment-service/cmd/admin $* "$$ID" "$$OPERATOR" "$$REASON"

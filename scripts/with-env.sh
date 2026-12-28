@@ -4,7 +4,8 @@
 #   scripts/with-env.sh <service> <app|migrator> <command> [args...]
 #
 # .env holds the passwords of all services. Only the selected database
-# credentials reach the command. The gateway has no database, its role is "app".
+# credentials reach the command. The gateway and fakepay have no database, their
+# role is "app".
 set -euo pipefail
 
 service=${1:?service, for example auth}
@@ -18,7 +19,7 @@ event) port=50053 ;;
 booking) port=50054 ;;
 payment) port=50055 ;;
 notification) port=50056 ;;
-gateway) port= ;;
+gateway | fakepay) port= ;;
 *)
 	echo "unknown service: $service" >&2
 	exit 1
@@ -43,7 +44,7 @@ set -a
 . "$root/.env"
 set +a
 
-if [[ $service == gateway ]]; then
+if [[ -z $port ]]; then
 	unset "${!DB_@}"
 else
 	password_var="${service^^}_${suffix}"
@@ -51,7 +52,7 @@ else
 	export GRPC_ADDR="127.0.0.1:$port"
 fi
 
-if [[ ${LOCAL_MTLS:-false} == true ]]; then
+if [[ ${LOCAL_MTLS:-false} == true && $service != fakepay ]]; then
 	name=$service
 	[[ $service == gateway ]] || name+=-service
 	certs=$root/secrets/certs
@@ -74,6 +75,11 @@ if [[ $role == app && ($service == auth || $service == gateway) ]]; then
 		JWT_PUBLIC_KEY_BASE64=$(base64 -w0 "$jwt/public.pem")
 		export JWT_PUBLIC_KEY_BASE64
 	fi
+fi
+
+# Whoever has these can send money back or pretend that somebody paid.
+if [[ $role != app || ($service != payment && $service != fakepay) ]]; then
+	unset PAYMENT_API_KEY PAYMENT_WEBHOOK_SECRET
 fi
 
 while IFS= read -r var; do

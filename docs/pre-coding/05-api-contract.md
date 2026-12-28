@@ -180,13 +180,13 @@ Set-Cookie: refresh_token=<acak>; Path=/api/v1/auth; HttpOnly; Secure; SameSite=
 - Daftar pesanan (`GET /bookings`) berisi `bookings` dan `next_cursor`, tanpa `tickets`. Kode tiket hanya muncul di detail.
 - `tickets` terisi setelah status `confirmed`. Client memantau lewat `GET /bookings/{id}`.
 
-**Membayar:** `POST /bookings/{id}/payments` tanpa body. Jika sudah ada pembayaran `pending`, pembayaran itu yang dikembalikan.
+**Membayar:** `POST /bookings/{id}/payments` tanpa body. Jika sudah ada pembayaran `pending`, pembayaran itu yang dikembalikan. `409 BOOKING_NOT_PAYABLE` juga dibalas jika pesanan berakhir kurang dari 1 menit lagi. Jika provider tidak menjawab, balasannya `503` dan client boleh mengulang.
 
 ```json
 { "data": { "payment_id": "0193...", "status": "pending", "checkout_url": "https://...", "expires_at": "2027-01-02T10:10:00Z" } }
 ```
 
-**Webhook** membawa header `X-Webhook-Timestamp` dan `X-Webhook-Signature`, yaitu HMAC-SHA256 dari `timestamp + "." + body mentah`. Response `200` baru dikirim setelah data tersimpan. Format ini milik provider simulasi; provider asli punya adapter sendiri.
+**Webhook** membawa header `X-Webhook-Timestamp` dan `X-Webhook-Signature`, yaitu HMAC-SHA256 dari `timestamp + "." + body mentah`. Tanda tangan ditulis sebagai hex, dan timestamp (detik Unix) paling jauh berselisih 5 menit. Isinya `id`, `type` (`charge.paid` atau `charge.failed`), `charge_id`, `reference` (ID pembayaran), `amount`, dan `currency`. Jenis lain dicatat dan diabaikan. Response `200` baru dikirim setelah data tersimpan. Format ini milik provider simulasi; provider asli punya adapter sendiri.
 
 ## 2. gRPC (internal)
 

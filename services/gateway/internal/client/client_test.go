@@ -13,6 +13,7 @@ import (
 	authv1 "github.com/homepage408/golang-microservices/gen/auth/v1"
 	bookingv1 "github.com/homepage408/golang-microservices/gen/booking/v1"
 	eventv1 "github.com/homepage408/golang-microservices/gen/event/v1"
+	paymentv1 "github.com/homepage408/golang-microservices/gen/payment/v1"
 	userv1 "github.com/homepage408/golang-microservices/gen/user/v1"
 	"github.com/homepage408/golang-microservices/pkg/apperror"
 	"github.com/homepage408/golang-microservices/pkg/grpcx"
@@ -31,6 +32,7 @@ func startUnavailable(t *testing.T) (addr string, attempts *atomic.Int32) {
 	userv1.RegisterUserServiceServer(server, userv1.UnimplementedUserServiceServer{})
 	eventv1.RegisterEventServiceServer(server, eventv1.UnimplementedEventServiceServer{})
 	bookingv1.RegisterBookingServiceServer(server, bookingv1.UnimplementedBookingServiceServer{})
+	paymentv1.RegisterPaymentServiceServer(server, paymentv1.UnimplementedPaymentServiceServer{})
 	lis, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -66,6 +68,12 @@ func TestOnlyReadsAreRetried(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = bookingConn.Close() })
 	booking := bookingv1.NewBookingServiceClient(bookingConn)
+	paymentConn, err := NewPayment(addr, grpcx.TLSConfig{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = paymentConn.Close() })
+	payment := paymentv1.NewPaymentServiceClient(paymentConn)
 
 	ctx := t.Context()
 	for _, tt := range []struct {
@@ -90,6 +98,8 @@ func TestOnlyReadsAreRetried(t *testing.T) {
 		{"GetBooking", func() error { _, err := booking.GetBooking(ctx, &bookingv1.GetBookingRequest{}); return err }, 3},
 		{"CreateBooking", func() error { _, err := booking.CreateBooking(ctx, &bookingv1.CreateBookingRequest{}); return err }, 1},
 		{"CancelBooking", func() error { _, err := booking.CancelBooking(ctx, &bookingv1.CancelBookingRequest{}); return err }, 1},
+		{"CreatePayment", func() error { _, err := payment.CreatePayment(ctx, &paymentv1.CreatePaymentRequest{}); return err }, 1},
+		{"HandleWebhook", func() error { _, err := payment.HandleWebhook(ctx, &paymentv1.HandleWebhookRequest{}); return err }, 1},
 	} {
 		attempts.Store(0)
 		if got := apperror.From(tt.call()).Code; got != apperror.ServiceUnavailable {

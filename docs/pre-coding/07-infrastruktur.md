@@ -125,9 +125,16 @@ Usecase tidak mengenal Kafka: event ditulis repository ke outbox, dan consumer a
 | `BOOKING_GRPC_ADDR` | Untuk `GetPayableBooking` |
 | `PAYMENT_PROVIDER` | `fake`; ditolak saat `ENV=production` |
 | `PAYMENT_BASE_URL`, `PAYMENT_CHECKOUT_HOSTS` | Alamat API dan allowlist domain checkout |
-| `PAYMENT_API_KEY` 🔒, `PAYMENT_WEBHOOK_SECRET` 🔒 | |
-| `PAYMENT_RECONCILE_INTERVAL` | Default `5m` |
+| `PAYMENT_API_KEY` 🔒, `PAYMENT_WEBHOOK_SECRET` 🔒 | Minimal 32 karakter. `make run-*` hanya memberikannya ke payment-service dan fakepay |
+| `PAYMENT_RECONCILE_INTERVAL` | Default `1m` |
 | `DB_*`, `KAFKA_*` | Sama seperti service lain |
+
+| fakepay | Keterangan |
+| :--- | :--- |
+| `FAKEPAY_ADDR` | Default `127.0.0.1:18090`, harus alamat loopback. Hanya berjalan dengan `ENV=local` |
+| `FAKEPAY_WEBHOOK_URL` | Alamat webhook di gateway |
+| `FAKEPAY_LATE_BY` | Jeda untuk pilihan "Kirim terlambat", default `30s` |
+| `PAYMENT_API_KEY` 🔒, `PAYMENT_WEBHOOK_SECRET` 🔒 | Sama dengan payment-service |
 
 | notification-service | Keterangan |
 | :--- | :--- |
@@ -163,6 +170,7 @@ Di lokal, jalankan `make certs` lalu isi `LOCAL_MTLS=true` di `.env` untuk menco
 | `make proto-breaking` | Memeriksa perubahan proto yang merusak terhadap `master` |
 | `make migrate-up` / `make migrate-down` | Migrasi; `down` hanya mundur satu langkah |
 | `make run-<service>` | Menjalankan satu service, misalnya `make run-booking` |
+| `make run-fakepay` | Menjalankan provider pembayaran simulasi |
 | `make run-all` | Menjalankan semua service dan fakepay |
 | `make grant-organizer EMAIL=...` / `make revoke-organizer EMAIL=...` | Memberi atau mencabut role organizer, setelah menampilkan akunnya dan meminta konfirmasi |
 | `make dlq-list` / `make dlq-replay GROUP=...` | Melihat dan memutar ulang pesan DLQ |

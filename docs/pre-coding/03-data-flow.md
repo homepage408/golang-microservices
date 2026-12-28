@@ -235,11 +235,11 @@ Pola yang dipakai adalah **choreography**: tidak ada koordinator pusat, setiap s
 | **Bayar setelah pesanan berakhir** | booking-service menolak lewat `booking.payment_rejected`, lalu payment-service me-refund |
 | **Bayar dua kali** | Pembayaran kedua di-refund otomatis |
 | Webhook dikirim berulang | Ditolak primary key `payment_webhook_events`, tanpa efek |
-| Webhook tidak pernah datang | Job rekonsiliasi menanyakan status ke provider setiap 5 menit |
+| Webhook tidak pernah datang | Job rekonsiliasi menanyakan status semua pembayaran `pending` ke provider setiap 1 menit, juga sebelum batas waktunya habis, supaya pesanan masih sempat dikonfirmasi. Selama provider masih menerima uang, pembayaran tetap dipantau. |
 | Provider gagal saat membuat tagihan | `503`. Permintaan berikutnya memakai `payment_id` yang sama, jadi tagihan tidak ganda. |
 | Provider gagal saat refund | Dicoba lagi dengan backoff. Setelah 10 kali gagal, `next_refund_at` dikosongkan dan error dicatat; admin melanjutkannya dengan `make payment-retry-refund`. |
 | **Jumlah bayar tidak cocok** | Status `review_required`, tiket tidak terbit, user tidak bisa membayar lagi. Admin me-refund jumlah yang diterima dengan `make payment-refund-review`. |
-| **Sudah bayar, tiket belum terbit** | Job memeriksa setiap 5 menit dan mencatat error jika lebih dari 15 menit. Penyebab yang mungkin adalah pesan di DLQ, yang bisa diputar ulang. |
+| **Sudah bayar, tiket belum terbit** | Job memeriksa setiap 4 menit dan mencatat error jika lebih dari 15 menit. Penyebab yang mungkin adalah pesan di DLQ, yang bisa diputar ulang. |
 
 ### Pembayaran terlambat
 

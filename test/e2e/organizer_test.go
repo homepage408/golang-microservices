@@ -234,6 +234,5 @@ func testBooking(t *testing.T, p *platform, kafka *testkit.Kafka, buyer, other *
 	if m := next(t, kafka, events.BookingExpired); string(m.Key) != unpaid {
 		t.Errorf("message = %s: %s", m.Key, m.Value)
 	}
-	buyer.key = "pesanan-ketiga-3"
-	buyer.expect(t, "POST", "/bookings", order(4, ""), 201, "")
+	testPayment(t, p, kafka, buyer, other, order(4, ""))
 }

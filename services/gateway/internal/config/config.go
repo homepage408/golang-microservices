@@ -21,6 +21,7 @@ type Config struct {
 	UserAddr    string `env:"USER_GRPC_ADDR,required,notEmpty"`
 	EventAddr   string `env:"EVENT_GRPC_ADDR,required,notEmpty"`
 	BookingAddr string `env:"BOOKING_GRPC_ADDR,required,notEmpty"`
+	PaymentAddr string `env:"PAYMENT_GRPC_ADDR,required,notEmpty"`
 	TLS         grpcx.TLSConfig
 	// AllowedOrigins are the web frontends that may call the API.
 	AllowedOrigins []string `env:"CORS_ALLOWED_ORIGINS"`

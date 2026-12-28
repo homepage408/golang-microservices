@@ -2,7 +2,7 @@
 
 Platform pemesanan tiket event berbasis microservices, dibangun dengan Go, Gin, gRPC, PostgreSQL, Redis, dan Kafka.
 
-> **Status:** Tahap 6, booking-service. User bisa memesan sampai 4 tiket, stok ditahan 10 menit, dan pesanan yang tidak dibayar melepas stoknya sendiri. Berikutnya payment-service.
+> **Status:** Tahap 7, payment-service. User bisa membayar lewat provider simulasi (tanpa uang sungguhan) dan menerima tiket. Pembayaran yang terlambat, ganda, atau ditolak dikembalikan. Berikutnya notification-service.
 
 ## Prasyarat
 
@@ -22,6 +22,8 @@ make run-auth    # di terminal terpisah
 make run-user    # di terminal terpisah
 make run-event   # di terminal terpisah
 make run-booking # di terminal terpisah
+make run-payment # di terminal terpisah
+make run-fakepay # di terminal terpisah, provider pembayaran simulasi
 make run-gateway # di terminal terpisah, http://127.0.0.1:18080
 ```
 
@@ -49,6 +51,8 @@ Secara bawaan keduanya berjalan di container. Untuk memakai server yang sudah ad
 | `make dlq-list [GROUP=...]` | Menghitung pesan yang gagal diproses, atau menampilkan rinciannya untuk satu consumer group |
 | `make dlq-replay GROUP=...` | Mengirim ulang pesan gagal ke consumer group itu, setelah penyebabnya diperbaiki |
 | `make grant-organizer EMAIL=...` | Memberi role organizer setelah konfirmasi, berlaku setelah user refresh atau login lagi. Dibatalkan dengan `make revoke-organizer` |
+| `make payment-refund-review ID=... OPERATOR=... REASON=...` | Mengembalikan pembayaran yang jumlahnya tidak cocok, setelah konfirmasi |
+| `make payment-retry-refund ID=... OPERATOR=... REASON=...` | Melanjutkan refund yang berhenti setelah 10 kali gagal |
 | `make keys` | Membuat kunci JWT lokal di `secrets/jwt` |
 | `make migrate-new SERVICE=auth NAME=...` | Membuat berkas migrasi kosong |
 | `make migrate-down SERVICE=auth` | Membatalkan migrasi terakhir |

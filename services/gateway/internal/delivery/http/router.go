@@ -11,6 +11,7 @@ import (
 	authv1 "github.com/homepage408/golang-microservices/gen/auth/v1"
 	bookingv1 "github.com/homepage408/golang-microservices/gen/booking/v1"
 	eventv1 "github.com/homepage408/golang-microservices/gen/event/v1"
+	paymentv1 "github.com/homepage408/golang-microservices/gen/payment/v1"
 	userv1 "github.com/homepage408/golang-microservices/gen/user/v1"
 	"github.com/homepage408/golang-microservices/pkg/apperror"
 	"github.com/homepage408/golang-microservices/pkg/jwtx"
@@ -31,6 +32,7 @@ type Options struct {
 	User           userv1.UserServiceClient
 	Event          eventv1.EventServiceClient
 	Booking        bookingv1.BookingServiceClient
+	Payment        paymentv1.PaymentServiceClient
 	Verifier       *jwtx.Verifier
 	Limiter        *ratelimit.Limiter
 	Cookies        CookieOptions
@@ -85,6 +87,10 @@ func NewRouter(opts Options) (*gin.Engine, error) {
 	bookingRoutes.GET("", limit.perUser("booking-list", 60, time.Minute), booking.list)
 	bookingRoutes.GET("/:id", limit.perUser("booking-get", 60, time.Minute), booking.get)
 	bookingRoutes.POST("/:id/cancel", limit.perUser("booking-cancel", 10, time.Minute), booking.cancel)
+
+	payment := paymentHandler{client: opts.Payment}
+	bookingRoutes.POST("/:id/payments", limit.perUser("payment-create", 10, time.Minute), payment.create)
+	r.POST("/api/v1/webhooks/payments/:provider", limit.perIP("payment-webhook", 600, time.Minute), noStore, payment.webhook)
 
 	organizer := organizerHandler{client: opts.Event}
 	organizerRoutes := r.Group("/api/v1/organizer/events", noStore, requireUser(opts.Verifier), requireRole("organizer"))

@@ -11,6 +11,7 @@ import (
 	authv1 "github.com/homepage408/golang-microservices/gen/auth/v1"
 	bookingv1 "github.com/homepage408/golang-microservices/gen/booking/v1"
 	eventv1 "github.com/homepage408/golang-microservices/gen/event/v1"
+	paymentv1 "github.com/homepage408/golang-microservices/gen/payment/v1"
 	userv1 "github.com/homepage408/golang-microservices/gen/user/v1"
 	"github.com/homepage408/golang-microservices/pkg/jwtx"
 	"github.com/homepage408/golang-microservices/pkg/lifecycle"
@@ -57,8 +58,14 @@ func Build(cfg config.Config, log *slog.Logger, m *lifecycle.Manager) error {
 	}
 	m.OnClose("booking client", func(context.Context) error { return bookingConn.Close() })
 
+	paymentConn, err := client.NewPayment(cfg.PaymentAddr, cfg.TLS)
+	if err != nil {
+		return err
+	}
+	m.OnClose("payment client", func(context.Context) error { return paymentConn.Close() })
+
 	readiness := http.NewReadiness(map[string]grpc.ClientConnInterface{
-		"auth": authConn, "user": userConn, "event": eventConn, "booking": bookingConn,
+		"auth": authConn, "user": userConn, "event": eventConn, "booking": bookingConn, "payment": paymentConn,
 	})
 	router, err := http.NewRouter(http.Options{
 		Log:            log,
@@ -68,6 +75,7 @@ func Build(cfg config.Config, log *slog.Logger, m *lifecycle.Manager) error {
 		User:           userv1.NewUserServiceClient(userConn),
 		Event:          eventv1.NewEventServiceClient(eventConn),
 		Booking:        bookingv1.NewBookingServiceClient(bookingConn),
+		Payment:        paymentv1.NewPaymentServiceClient(paymentConn),
 		Verifier:       verifier,
 		Limiter:        ratelimit.New(redis, log),
 		Cookies: http.CookieOptions{
